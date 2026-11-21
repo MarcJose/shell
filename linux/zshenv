@@ -1,0 +1,19 @@
+#==============================================================================
+# ~/.zshenv: wird von jeder zsh gelesen, auch von Skripten
+#==============================================================================
+# Haelt sich bewusst klein. Holt die Umgebung aus ~/.profile, denn eine
+# zsh als Login-Shell liest ~/.profile nicht von selbst. Die Datei setzt
+# DOTFILES_PROFILE_LOADED; Kindprozesse erben die Umgebung und ueberspringen
+# sie dann.
+#------------------------------------------------------------------------------
+
+# Ubuntu ruft compinit sonst schon in /etc/zsh/zshrc auf, also vor ~/.zshrc.
+# Das muss hier stehen; in ~/.zshrc kaeme es zu spaet.
+skip_global_compinit=1
+
+if [[ -z "${DOTFILES_PROFILE_LOADED:-}" && -r "${HOME}/.profile" ]]; then
+    emulate sh -c '. "${HOME}/.profile"'
+fi
+
+[[ -r "${HOME}/.zshenv.local" ]] && . "${HOME}/.zshenv.local"
+true
