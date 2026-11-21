@@ -66,6 +66,47 @@ Earlier versions were downloaded with `wget` from `archlinux/`, `ubuntu/` and
 the old updater simply stops finding files. Install once as shown above, then
 move anything personal from the backup into the `*.local` files.
 
+### Ubuntu 26.04 / WSL: full machine setup
+
+`linux/setup/ubuntu.sh` turns a fresh Ubuntu 26.04 (native or WSL) into the
+development machine: packages and vendor repositories (Docker, HashiCorp,
+OpenTofu, Trivy, Kubernetes), system and SSH hardening, WSL settings, Docker,
+the web stack (nginx, PHP-FPM, MariaDB, phpMyAdmin, bound to localhost only),
+the IBM i Access ODBC driver, the user environment and toolchains (Rust, Node
+via nvm, Deno, Bun). It also links the dotfiles.
+
+```shell
+git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
+~/.local/share/dotfiles/linux/setup/ubuntu.sh
+```
+
+Run it as your normal user (it uses `sudo`). Every module can run again
+without changing anything; `--list` shows them, `--only web,user` or
+`--skip texlive` select them, `--yes` takes the defaults instead of asking.
+Package names that do not exist in the release are reported and skipped.
+Downloads outside apt are checked: the AWS CLI by its GPG signature, TFLint,
+Deno and Bun by the checksums of their releases, the unsigned IBM package by
+the SHA256 from its index.
+
+Machines set up with the old `wsl-ubuntu/setup.sh` are repaired on the way:
+the locked `/etc/resolv.conf` is unlocked so WSL can manage DNS again, old
+`.list` sources and keys are replaced, the Docker socket symlink and the
+`Defaults insults` sudoers file (unsupported by sudo-rs) are removed. Existing
+personal configs (`~/.ssh/config`, git, GnuPG, vim, AWS, npm) are left alone.
+
+For WSL, put this into `%UserProfile%\.wslconfig` on Windows:
+
+```ini
+[wsl2]
+networkingMode=mirrored
+dnsTunneling=true
+autoProxy=true
+
+[experimental]
+autoMemoryReclaim=gradual
+sparseVhd=true
+```
+
 ### Windows (PowerShell)
 
 #### As Administrator

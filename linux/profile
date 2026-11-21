@@ -102,6 +102,8 @@ export _JAVA_OPTIONS="-Djava.util.prefs.userRoot=${XDG_CONFIG_HOME}/java -Djavaf
 # Node.js: mehr Heap fuer grosse Builds; Next.js mit wenigen Threads.
 export NODE_OPTIONS=--max-old-space-size=8192
 export NEXT_MIN_THREADS=2
+# Keine Telemetrie an Vercel (ersetzt die config.json aus dem alten Setup).
+export NEXT_TELEMETRY_DISABLED=1
 # VS Code: VSCODE_PORTABLE verlegt Daten und Erweiterungen gemeinsam.
 export VSCODE_PORTABLE="${XDG_DATA_HOME}/vscode"
 
@@ -300,8 +302,10 @@ __path_prepend "${XDG_DATA_HOME}/JetBrains/Toolbox/scripts"
 export PATH
 unset -f __path_prepend
 
-# IBM-DB2-Treiber aus ibm_db (pip, Python-Version egal), falls installiert.
-for __clidriver in "${PYTHONUSERBASE}"/lib/python3*/site-packages/clidriver; do
+# IBM-DB2-Treiber aus ibm_db, falls installiert: in der venv aus dem Setup
+# oder per pip --user (Python-Version egal).
+for __clidriver in "${XDG_DATA_HOME}"/venvs/ibm_db/lib/python3*/site-packages/clidriver \
+                   "${PYTHONUSERBASE}"/lib/python3*/site-packages/clidriver; do
     if [ -d "${__clidriver}/lib" ]; then
         export IBM_DB_HOME="${__clidriver}"
         export LD_LIBRARY_PATH="${__clidriver}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"

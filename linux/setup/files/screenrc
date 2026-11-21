@@ -1,0 +1,32 @@
+# Use 256 colors
+## Generic
+term screen-256color
+## For xterm based terminals
+#term xterm-256color
+## For rxvt based terminals
+#term rxvt-unicode-256color
+## termcapinfo based
+#attrcolor b ".I"
+#termcapinfo xterm 'Co#256:AB=\E[48;5;%dm:AF=\E[38;5;%dm'
+#defbce on
+
+# Statusbar
+backtick 1 5 5 true
+hardstatus string "screen (%n: %t)"
+caption string "%{= kw}%-Lw%{= kG}%{+b}[%n %t]%{-b}%{= kw}%+Lw%1`"
+caption always
+
+# Disable welcome message
+startup_message off
+
+# Turn off visual bell
+vbell off
+
+# Fix displaying text from editors opened previously
+altscreen on
+
+# Enable scrolling of native terminal
+termcapinfo xterm*|rxvt*|kterm*|Eterm* ti@:te@
+
+# Use ZSH by default as shell
+shell '/usr/bin/zsh'

@@ -1,0 +1,16 @@
+# Weitere Profile unten anhaengen:
+# [profile NAME]
+# region = eu-central-1
+# output = json
+# sso_session = NAME
+# sso_account_id = 1234567890
+# sso_role_name = readOnly
+#
+# [sso-session NAME]
+# sso_region = eu-central-1
+# sso_start_url = https://my-sso-portal.awsapps.com/start
+# sso_registration_scopes = sso:account:access
+
+[default]
+region = eu-central-1
+output = json

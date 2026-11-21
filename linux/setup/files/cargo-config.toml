@@ -1,0 +1,3 @@
+# Fuer diesen Rechner optimieren (Binaries laufen dann nicht ueberall).
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "target-cpu=native"]

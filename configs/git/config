@@ -1,9 +1,19 @@
-mkdir -p  ~/.config/git
+# Shared Git settings. Not used directly: ~/.config/git/config includes this
+# file and adds the personal part ([user] name, email, signingkey):
+#
+#   [include]
+#       path = <dotfiles>/configs/git/config
+#   [user]
+#       name = Firstname Lastname
+#       email = me@example.org
+#       signingkey = <GPG key id>
+#
+# linux/setup/ubuntu.sh creates that file. Commit and tag signing is on, so
+# commits fail until user.signingkey points to a secret key you have.
 
-cat <<EOF > ~/.config/git/config
 [alias]
     # Download a .gitignore template from Toptal for a given language/project
-    ignore = "!gi() { curl -sL https://www.toptal.com/developers/gitignore/api/\$@ ;}; gi"
+    ignore = "!gi() { curl -sL https://www.toptal.com/developers/gitignore/api/$@ ;}; gi"
 
     # Graphical log with commit hashes, relative dates, author, and refs/decorations
     glog = !git log --graph --decorate --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%s%C(reset) %C(dim white)- %an%C(reset)%C(bold yellow)%d%C(reset)'
@@ -16,16 +26,16 @@ cat <<EOF > ~/.config/git/config
 
     # Show a side-by-side diff between two commits (or for specific files)
     sidediff = "!f() { \
-        if [ \$# -lt 2 ]; then \
+        if [ $# -lt 2 ]; then \
             echo \"Usage: git sidediff <commit1> <commit2> [-- <file_path>]\"; return 1; \
         fi; \
-        if [ \$# -eq 2 ]; then \
-            git diff \"\$1\" \"\$2\"; \
+        if [ $# -eq 2 ]; then \
+            git diff \"$1\" \"$2\"; \
         else \
-            if [ \"\$3\" = \"--\" ]; then \
-                git diff \"\$1\" \"\$2\" -- \"\${@:4}\"; \
+            if [ \"$3\" = \"--\" ]; then \
+                git diff \"$1\" \"$2\" -- \"${@:4}\"; \
             else \
-                git diff \"\$1\" \"\$2\" \"\$3\"; \
+                git diff \"$1\" \"$2\" \"$3\"; \
             fi; \
         fi; \
     }; f"
@@ -39,7 +49,7 @@ cat <<EOF > ~/.config/git/config
     # - Selecting a file prints its full commit history
 	file-history = "!f() { \
         git log --all --follow --name-status --pretty=format:\"%h | %an | %ad | \" --date=short -- \
-        \$(git --no-pager log --all --format=format: --name-only --diff-filter=A \
+        $(git --no-pager log --all --format=format: --name-only --diff-filter=A \
         | sort -u | fzf --ansi --preview \
             \"git --no-pager log -n 3 --follow --name-status --pretty=format:'%h | %an | %ad | ' --date=short -- {}\" < /dev/tty); \
     }; f"
@@ -53,22 +63,16 @@ cat <<EOF > ~/.config/git/config
 [commit]
     # Enable signing for commits
     gpgsign = true
-    # Use a custom commit template file
-    template = ~/.config/git/templates/commit_template
 
 [core]
     # Preserve LF line endings on checkout (do not convert)
     autocrlf = input
     # Use Vim as default editor
     editor = vim
-    # Set default line endings for new files
-    eol = lf
     # Use delta as pager for enhanced diffs
     pager = delta
     # Preload the Git index to speed up status/diff operations
     preloadIndex = true
-    # Enable filesystem caching to reduce disk access for performance
-    fscache = true
 
 [credential "https://dev.azure.com"]
     # Include the path in credential matching
@@ -80,6 +84,10 @@ cat <<EOF > ~/.config/git/config
     side-by-side = true
     # Show line numbers
     line-numbers = true
+
+[merge]
+    # Show the common ancestor in conflicts, without duplicated lines
+    conflictstyle = zdiff3
 
 [diff]
     # Color moved lines in diffs
@@ -95,6 +103,7 @@ cat <<EOF > ~/.config/git/config
     process = git-lfs filter-process
 
 [fetch]
+    # Remove remote-tracking branches that no longer exist on the remote
     prune = true
 
 [gpg]
@@ -105,23 +114,16 @@ cat <<EOF > ~/.config/git/config
 [gpg "x509"]
     program = gpgsm
 
-[http]
-    # Increase HTTP post buffer to avoid large push failures
-    postBuffer = 524288000
-
 [init]
     # Default branch name for new repos
     defaultBranch = main
-    # Template directory for hooks
-    templatedir = ~/.config/git/hooks
 
 [interactive]
     # Use delta for color-only diffs in interactive commands
     diffFilter = delta --color-only
 
 [pull]
-    # Only fast-forward pulls; rebase by default
-    ff = only
+    # Rebase local commits onto the fetched branch
     rebase = true
 
 [push]
@@ -132,10 +134,6 @@ cat <<EOF > ~/.config/git/config
     # Auto-stash changes before rebasing
     autoStash = true
 
-[remote "origin"]
-    # Automatically prune deleted remote branches
-    prune = true
-
 [rerere]
     # Reuse recorded conflict resolutions
     enabled = true
@@ -144,13 +142,6 @@ cat <<EOF > ~/.config/git/config
     # Enable signing for tags
     gpgSign = true
 
-[user]
-    # Git author identity
-    name = Firstname Lastname
-    email = email@example.org
-
 [help]
     # Auto-correct minor mistakes in Git commands after 30 centiseconds
     autocorrect = 30
-
-EOF
