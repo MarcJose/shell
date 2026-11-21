@@ -5,41 +5,66 @@ Streamlined configuration files for zsh, bash, and PowerShell across Linux distr
 ## Supported Environments
 
 - Arch Linux
-- Ubuntu 24.04 LTS
-- WSL Ubuntu 24.04 LTS
+- Ubuntu 26.04 LTS
+- WSL Ubuntu 26.04 LTS
 - Windows 11 (PowerShell)
 
 ## Features
 
-- Consistent shell experience across platforms
-- Platform-specific optimizations
-- Automatic updates on shell startup
-- Single source of truth for all configurations
+- One shared zsh configuration for Arch, Ubuntu and WSL, with small per-OS overlays
+- Dotfiles are symlinks into a local clone, so `git` shows every change
+- Automatic updates, but only to GPG-signed release tags
+- XDG Base Directory layout for as many tools as possible
 
 ## Installation
 
-### Linux/WSL (ZSH)
-
-#### Archlinux
+### Linux/WSL (zsh)
 
 ```shell
-wget -O ~/.profile "https://raw.githubusercontent.com/MarcJose/shell/main/archlinux/.profile"
-wget -O ~/.zshrc   "https://raw.githubusercontent.com/MarcJose/shell/main/archlinux/.zshrc"
+git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
+~/.local/share/dotfiles/linux/install.sh --release
 ```
 
-#### Ubuntu 24.04 LTS
+`install.sh` links `~/.profile`, `~/.zshenv` and `~/.zshrc` into the clone,
+moves existing files to `~/.local/state/dotfiles/backup/<date>/` and creates
+the directories the configuration expects. Running it again changes nothing.
 
-```shell
-wget -O ~/.profile "https://raw.githubusercontent.com/MarcJose/shell/main/ubuntu/.profile"
-wget -O ~/.zshrc   "https://raw.githubusercontent.com/MarcJose/shell/main/ubuntu/.zshrc"
+With `--release` it also switches the clone to the newest signed release. It
+prints the fingerprint of the signing key first: compare it with the one
+below before you trust the clone.
+
+```text
+2087 2A65 CEE6 033D CCD6  CA3A 32CA 43F6 C747 6822
 ```
 
-#### Ubuntu 24.04 LTS (WSL)
+Requirements: `zsh`, `git`, `gpg`. Optional, used when installed: `fzf`,
+`fd`/`fd-find`, `bat`, `zoxide`, `zsh-autosuggestions`,
+`zsh-syntax-highlighting`, `zsh-history-substring-search`, `trash-cli`,
+`cowsay`, `pkgfile` (Arch) or `command-not-found` (Ubuntu).
 
-```shell
-wget -O ~/.profile "https://raw.githubusercontent.com/MarcJose/shell/main/wsl-ubuntu/.profile"
-wget -O ~/.zshrc   "https://raw.githubusercontent.com/MarcJose/shell/main/wsl-ubuntu/.zshrc"
-```
+#### Layout
+
+| Path | Purpose |
+|---|---|
+| `linux/profile` | `~/.profile`: environment only (POSIX sh, no network, no aliases) |
+| `linux/zshenv` | `~/.zshenv`: loads `~/.profile` for zsh, disables Ubuntu's global compinit |
+| `linux/zshrc` | `~/.zshrc`: options, completion, plugins, key bindings, prompt |
+| `linux/shell/*.sh` | shared functions and aliases (fzf, git, AWS/Terraform, system) |
+| `linux/os/{arch,ubuntu,wsl}.sh` | package manager aliases and WSL specifics |
+| `linux/install.sh`, `linux/update.sh` | setup and signed updates |
+| `keys/` | public signing key and allowed fingerprints |
+
+Machine-specific settings go into `~/.profile.local`, `~/.zshenv.local` or
+`~/.zshrc.local`; they are never overwritten. In `~/.zshrc.local`,
+`DOTFILES_WELCOME=0` hides the system info on start and
+`DOTFILES_AUTO_UPDATE=0` turns the automatic update off.
+
+#### Migrating from the old copies
+
+Earlier versions were downloaded with `wget` from `archlinux/`, `ubuntu/` and
+`wsl-ubuntu/` and updated themselves from `main`. Those directories are gone;
+the old updater simply stops finding files. Install once as shown above, then
+move anything personal from the backup into the `*.local` files.
 
 ### Windows (PowerShell)
 
@@ -92,7 +117,34 @@ Register-ScheduledTask -TaskName "WSL Docker Service Startup" -InputObject $Task
 
 ## Updates
 
-Configurations automatically update on shell startup after system reboot by pulling the latest version from this repository.
+### Linux/WSL
+
+Once per boot, the first interactive shell starts `linux/update.sh --auto` in
+the background. It fetches the release tags (`v*`) and switches to the newest
+one only if
+
+- the clone is a release checkout (detached on a `v*` tag, no local changes),
+  so a development clone on a branch is never touched,
+- the new tag builds on the installed one (no rollbacks to other histories),
+- the tag is signed by a key listed in `keys/allowed-fingerprints`.
+
+The key and the list are read from the installed, already verified release,
+never from what was just downloaded. A new key therefore becomes valid only
+through a release that is still signed with an old one. The result is shown
+in the next shell; the log is in `~/.local/state/dotfiles/update.log`.
+`linux/update.sh --now` runs the same check by hand.
+
+### Publishing a release
+
+```shell
+git tag -s v1.0.0 -m "v1.0.0"
+git push origin v1.0.0
+```
+
+### Windows
+
+The PowerShell profile still updates itself from `main` on the first start
+after a reboot. Moving it to signed releases as well is planned.
 
 ## License
 
