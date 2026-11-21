@@ -27,14 +27,59 @@ if [ -x "${__win_openssh}/ssh.exe" ]; then
     export GIT_SSH_COMMAND="\"${__win_openssh}/ssh.exe\""
 fi
 
-__npiperelay="${__win_c}/Program Files/npiperelay/npiperelay.exe"
-if [ -n "${SSH_AUTH_SOCK:-}" ] && [ -x "${__npiperelay}" ] && command -v socat >/dev/null 2>&1; then
-    # Laeuft schon ein Relay auf dem Socket? Dann nichts tun.
-    if ! ss -xl 2>/dev/null | grep -qF -- "${SSH_AUTH_SOCK}"; then
+# npiperelay kommt per winget (albertony.npiperelay, siehe
+# windows/configuration.winget) unter WinGet\Packages an, je nach Scope fuer
+# den Rechner oder den Windows-Benutzer; der alte Pfad aus install.ps1 zuletzt.
+# Nur das eigene Windows-Profil durchsuchen, nie C:\Users\*: sonst koennte ein
+# anderer Windows-Benutzer dort eine npiperelay.exe ablegen, die diese Shell
+# dann ausfuehrt.
+__win_userprofile() {
+    local cache="${XDG_CACHE_HOME:-${HOME}/.cache}/dotfiles/win-userprofile"
+    if [ -r "${cache}" ]; then
+        cat "${cache}"
+        return 0
+    fi
+    local profile
+    profile="$(cmd.exe /d /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')"
+    [ -n "${profile}" ] || return 1
+    profile="$(wslpath -u "${profile}" 2>/dev/null)" || return 1
+    mkdir -p "$(dirname "${cache}")" && printf '%s\n' "${profile}" > "${cache}"
+    printf '%s\n' "${profile}"
+}
+
+__find_npiperelay() {
+    # zsh bricht sonst bei einem Muster ohne Treffer ab ("no matches found").
+    [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
+    local candidate win_home
+    # Rechnerweite Installation (Program Files, nur Admins schreiben dort).
+    for candidate in \
+        "${__win_c}"/Program\ Files/WinGet/Packages/albertony.npiperelay_*/npiperelay.exe \
+        "${__win_c}/Program Files/npiperelay/npiperelay.exe"; do
+        if [ -x "${candidate}" ]; then
+            printf '%s\n' "${candidate}"
+            return 0
+        fi
+    done
+    # Installation fuer den eigenen Windows-Benutzer.
+    win_home="$(__win_userprofile)" || return 1
+    for candidate in "${win_home}"/AppData/Local/Microsoft/WinGet/Packages/albertony.npiperelay_*/npiperelay.exe; do
+        if [ -x "${candidate}" ]; then
+            printf '%s\n' "${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
+# Nur suchen, wenn noch kein Relay auf dem Socket lauscht (meist laeuft es schon).
+if [ -n "${SSH_AUTH_SOCK:-}" ] && command -v socat >/dev/null 2>&1 \
+   && ! ss -xl 2>/dev/null | grep -qF -- "${SSH_AUTH_SOCK}"; then
+    __npiperelay="$(__find_npiperelay || true)"
+    if [ -n "${__npiperelay}" ]; then
         rm -f -- "${SSH_AUTH_SOCK}"
         (setsid socat "UNIX-LISTEN:${SSH_AUTH_SOCK},fork,umask=077" \
             "EXEC:\"${__npiperelay}\" -ei -s //./pipe/openssh-ssh-agent,nofork" &) >/dev/null 2>&1
     fi
 fi
+unset -f __find_npiperelay __win_userprofile
 unset __win_c __win_openssh __npiperelay
 true

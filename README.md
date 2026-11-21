@@ -107,54 +107,58 @@ autoMemoryReclaim=gradual
 sparseVhd=true
 ```
 
-### Windows (PowerShell)
+### Windows 11 (PowerShell)
 
-#### As Administrator
+1. In a **normal** PowerShell window (not elevated, so the clone belongs to
+   your user; Git refuses clones owned by the Administrators group with
+   "dubious ownership"):
 
-```powershell
-Set-ExecutionPolicy Unrestricted -Force
-[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/install.ps1) } -CreateSymLink -Force -CreateLocalProfile"
-```
+   ```powershell
+   winget install --id Git.Git --exact --source winget
+   $env:Path += ";$env:ProgramFiles\Git\cmd"
+   git clone https://github.com/MarcJose/shell.git "$HOME\.dotfiles"
+   ```
 
-#### As User
+2. In an **elevated** Windows PowerShell (Run as administrator) with the same
+   user account:
 
-This script activates the [WSL](https://learn.microsoft.com/de-de/windows/wsl/about). So you will have to activate the "Windows Virtual Machine Platform" and "Windows Subsystem for Linux" features in the Windows settings.
+   ```powershell
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+   & "$HOME\.dotfiles\windows\setup.ps1"
+   ```
 
-You can do this by either using the Windows GUI or by running the following command in an elevated PowerShell session:
+`windows\setup.ps1` runs these steps; each can run again without changing
+anything, and `-Skip debloat,wsl` leaves steps out:
 
-```powershell
-# Enabling Windows Subsystem for Linux
-dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+| Step | What it does |
+|---|---|
+| `debloat` | removes rarely wanted preinstalled apps (keeps Snipping Tool, Media Player, Teams, Outlook) |
+| `packages` | `winget configure` with [`windows/configuration.winget`](windows/configuration.winget): all apps, CLI tools, fonts |
+| `sudo` | enables the built-in `sudo` (Windows 11 24H2+), inline mode |
+| `sshagent` | starts the OpenSSH agent automatically; WSL uses it through npiperelay |
+| `modules` | `PSWindowsUpdate` and `PSFzf` for PowerShell 7 and 5.1 |
+| `vscode` | VS Code extensions |
+| `wsl` | WSL, `Ubuntu-26.04` and `%UserProfile%\.wslconfig` (mirrored networking, DNS tunneling) |
+| `profile` | `windows\install.ps1 -Release`: profile loader, Git include, switch to the newest signed release |
 
-# Enabling Virtual Machine Platform.
-dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
-```
+The execution policy for your user becomes `RemoteSigned`. After the
+restart, start Ubuntu once to create your Linux user, then run
+`linux/setup/ubuntu.sh` inside it (see above).
 
-Then you should restart so Windows can activate the required features before continuing with the installation script:
+`windows\install.ps1` alone (no admin needed) links only the profile: it
+writes a two-line loader into the profiles of PowerShell 7 and Windows
+PowerShell 5.1 that loads [`windows/profile.ps1`](windows/profile.ps1) from
+the clone, backs up existing profiles to `%LOCALAPPDATA%\dotfiles\backup\`,
+and adds `configs\git\config` to the global Git config via `include.path`.
+With `-Release` it also switches the clone to the newest signed release.
+Machine-specific settings go into `Microsoft.PowerShell_profile.local.ps1`
+next to `$PROFILE`; `$DotfilesWelcome = $false` and
+`$DotfilesAutoUpdate = $false` there turn off the start message and the
+update check.
 
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser Bypass -Force
-iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/custom.ps1) } -Force"
-```
-
-If you want to enable certain services in WSL on boot you can execute this as administrator:
-
-```powershell
-# Cron
-$Action = New-ScheduledTaskAction -Execute "C:\Windows\System32\wsl.exe" -Argument "sudo /usr/sbin/service cron start"
-$Trigger = New-ScheduledTaskTrigger -AtStartup
-$Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-$Task = New-ScheduledTask -Action $Action -Trigger $Trigger -Settings $Settings
-Register-ScheduledTask -TaskName "WSL Cron Service Startup" -InputObject $Task -User "SYSTEM"
-
-# Docker
-$Action = New-ScheduledTaskAction -Execute "C:\Windows\System32\wsl.exe" -Argument "sudo /usr/sbin/service docker start"
-$Trigger = New-ScheduledTaskTrigger -AtStartup
-$Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-$Task = New-ScheduledTask -Action $Action -Trigger $Trigger -Settings $Settings
-Register-ScheduledTask -TaskName "WSL Docker Service Startup" -InputObject $Task -User "SYSTEM"
-```
+Scoop and Chocolatey are no longer used; uninstall them if you do not need
+them otherwise. Machines with the old self-updating profile show how to
+switch on their next start.
 
 ## Updates
 
@@ -184,8 +188,11 @@ git push origin v1.0.0
 
 ### Windows
 
-The PowerShell profile still updates itself from `main` on the first start
-after a reboot. Moving it to signed releases as well is planned.
+The same rules, in `windows\update.ps1`: once per boot the profile starts it
+hidden in the background (`-Auto`), and it needs GnuPG (`GnuPG.GnuPG` from
+`configuration.winget`) to verify the tag. The result appears in the next
+PowerShell window; the log is in `%LOCALAPPDATA%\dotfiles\update.log`.
+`windows\update.ps1 -Now` checks by hand.
 
 ## License
 
