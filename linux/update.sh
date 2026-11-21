@@ -74,6 +74,11 @@ if [[ "${mode}" != first ]] && { [[ -z "${current_tag}" ]] || git symbolic-ref -
     log 'Kein Release-Checkout (Branch statt Tag v*), kein Update.'
     exit 0
 fi
+# Erster Wechsel von einem Branch: auch dann auschecken, wenn der Branch schon
+# genau auf dem neuesten Tag steht, sonst bliebe der Klon auf dem Branch.
+if [[ "${mode}" == first ]] && git symbolic-ref -q HEAD >/dev/null; then
+    current_tag=''
+fi
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
     notice "Lokale Aenderungen in ${DOTFILES_DIR}, Update auf neues Release uebersprungen."
     exit 0
