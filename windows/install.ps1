@@ -218,6 +218,7 @@ function Install-WingetPackages {
         'Docker.DockerDesktop',
         'Git.Git',
         'GitHub.CopilotApp',
+        'GitHub.cli',
         'junegunn.fzf',
         'KeePassXCTeam.KeePassXC',
         'Microsoft.OpenSSH.Preview',
