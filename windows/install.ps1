@@ -4,6 +4,8 @@ param(
     [switch]$Force,
     [switch]$CreateLocalProfile,
     [switch]$SkipPackageManagers,
+    [switch]$SkipPackages,
+    [switch]$SkipWSL,
     [switch]$SkipBloatwareRemoval
 )
 
@@ -66,15 +68,12 @@ function Remove-DefaultBloat {
         "Microsoft.Messaging"
         "Microsoft.OneConnect"
         "Microsoft.WindowsFeedbackHub"
-        "Microsoft.Microsoft3DViewer"
         "Microsoft.BingFoodAndDrink"
         "Microsoft.BingHealthAndFitness"
         "Microsoft.BingTravel"
         "Microsoft.WindowsReadingList"
         "Microsoft.MixedReality.Portal"
         "Microsoft.ScreenSketch"
-        "Microsoft.XboxGamingOverlay"
-        "Microsoft.YourPhone"
         "2FE3CB00.PicsArt-PhotoStudio"
         "46928bounde.EclipseManager"
         "4DF9E0F8.Netflix"
@@ -91,7 +90,6 @@ function Remove-DefaultBloat {
         "D52A8D61.FarmVille2CountryEscape"
         "D5EA27B7.Duolingo-LearnLanguagesforFree"
         "DB6EA5DB.CyberLinkMediaSuiteEssentials"
-        "DolbyLaboratories.DolbyAccess"
         "DolbyLaboratories.DolbyAccess"
         "Drawboard.DrawboardPDF"
         "Facebook.Facebook"
@@ -121,14 +119,13 @@ function Remove-DefaultBloat {
     Write-Status "Removing bloat packages..." -Color "Yellow"
     foreach ($app in $apps) {
         try {
-            $appVersion = (Get-AppxPackage -Name $app).Version
-              Get-AppxPackage -Name $app -AllUsers | Remove-AppxPackage -AllUsers
-              Get-AppXProvisionedPackage -Online | Where-Object DisplayName -EQ $app | Remove-AppxProvisionedPackage -Online
-              $appPath="$Env:LOCALAPPDATA\Packages\$app*"
-              Remove-Item $appPath -Recurse -Force -ErrorAction 0
+            Get-AppxPackage -Name $app -AllUsers | Remove-AppxPackage -AllUsers
+            Get-AppXProvisionedPackage -Online | Where-Object DisplayName -Like $app | Remove-AppxProvisionedPackage -Online
+            $appPath = "$Env:LOCALAPPDATA\Packages\$app*"
+            Remove-Item $appPath -Recurse -Force -ErrorAction SilentlyContinue
         }
         catch {
-          Write-Status "Failed to remove bloat package '$app': $_" -Color "Red"
+            Write-Status "Failed to remove bloat package '$app': $_" -Color "Red"
         }
     }
 }
@@ -153,7 +150,6 @@ function Install-NPipeRelay {
     }
     catch {
         Write-Status "Failed to install npiperelay: $_" -Color "Red"
-        throw
     }
 }
 
@@ -204,30 +200,132 @@ function Install-WinGet {
     }
 }
 
-function Install-Chocolatey {
-    Write-Status "Checking Chocolatey installation..."
-
-    if (Get-Command choco -ErrorAction SilentlyContinue) {
-        Write-Status "Chocolatey is already installed" -Color "Green"
+function Install-WingetPackages {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Write-Status "WinGet not found. Skipping package installation." -Color "Red"
         return
     }
 
-    try {
-        Write-Status "Installing Chocolatey..."
+    Write-Status "Installing Winget packages..." -Color "Yellow"
 
-        # Install Chocolatey
-        Invoke-Expression ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+    # Installed for all users. Git.Git already ships Git LFS.
+    $machinePackages = @(
+        '7zip.7zip',
+        'Adobe.Acrobat.Reader.64-bit',
+        'AGWA.git-crypt',
+        'Amazon.Corretto.25.JDK',
+        'Brave.Brave',
+        'Docker.DockerDesktop',
+        'Git.Git',
+        'GitHub.CopilotApp',
+        'junegunn.fzf',
+        'KeePassXCTeam.KeePassXC',
+        'Microsoft.OpenSSH.Preview',
+        'Microsoft.PowerShell',
+        'Microsoft.PowerToys',
+        'Microsoft.VisualStudioCode',
+        'Notepad++.Notepad++',
+        'OpenJS.NodeJS.LTS',
+        'VideoLAN.VLC'
+    )
 
-        # Verify installation
-        if (Get-Command choco -ErrorAction SilentlyContinue) {
-            Write-Status "Chocolatey installed successfully" -Color "Green"
-        } else {
-            throw "Chocolatey installation failed verification"
+    # These manifests declare no install scope, so --scope would find no installer
+    $unscopedPackages = @(
+        'DEVCOM.JetBrainsMonoNerdFont',
+        'GnuPG.GnuPG'
+    )
+
+    $packages = @($machinePackages | ForEach-Object { @{ Id = $_; Scope = 'machine' } }) +
+                @($unscopedPackages | ForEach-Object { @{ Id = $_; Scope = $null } })
+
+    $failed = @()
+    foreach ($package in $packages) {
+        Write-Status "Installing $($package.Id)..."
+        $wingetArgs = @('install', '--exact', '--id', $package.Id, '--silent',
+                        '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity')
+        if ($package.Scope) {
+            $wingetArgs += @('--scope', $package.Scope)
+        }
+        winget @wingetArgs
+
+        # 0x8A15002B: no newer version available, 0x8A150061: already installed
+        if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 0x8A15002B -and $LASTEXITCODE -ne 0x8A150061) {
+            $failed += '{0} (0x{1:X8})' -f $package.Id, $LASTEXITCODE
         }
     }
-    catch {
-        Write-Status "Failed to install Chocolatey: $_" -Color "Red"
+
+    if ($failed.Count -gt 0) {
+        Write-Status "Failed to install: $($failed -join ', ')" -Color "Red"
+    } else {
+        Write-Status "Winget packages installed successfully" -Color "Green"
     }
+}
+
+function Remove-InboxOpenSSHClient {
+    # The OpenSSH 9.5 client shipped with Windows rejects the mlkem768x25519-sha256
+    # KexAlgorithms that user.ps1 writes to ~/.ssh/config. Microsoft.OpenSSH.Preview
+    # from winget replaces it.
+    try {
+        $client = Get-WindowsCapability -Online -Name 'OpenSSH.Client*' | Where-Object State -eq 'Installed'
+        if (-not $client) {
+            Write-Status "Inbox OpenSSH client is not installed" -Color "Green"
+            return
+        }
+
+        Write-Status "Removing inbox OpenSSH client ($($client.Name))..." -Color "Yellow"
+        Remove-WindowsCapability -Online -Name $client.Name | Out-Null
+
+        # The inbox client and the winget package register the same ssh-agent service.
+        # If the package was already installed, reinstall it so its services are registered again.
+        if (Test-Path "$env:ProgramFiles\OpenSSH\ssh.exe") {
+            Write-Status "Reinstalling Microsoft.OpenSSH.Preview to restore its services..."
+            winget install --exact --id Microsoft.OpenSSH.Preview --scope machine --force --silent `
+                --accept-source-agreements --accept-package-agreements --disable-interactivity
+            if ($LASTEXITCODE -ne 0) {
+                Write-Status ("Reinstalling Microsoft.OpenSSH.Preview failed (0x{0:X8})" -f $LASTEXITCODE) -Color "Red"
+            }
+        }
+
+        Write-Status "Inbox OpenSSH client removed" -Color "Green"
+    }
+    catch {
+        Write-Status "Failed to remove inbox OpenSSH client: $_" -Color "Red"
+    }
+}
+
+function Enable-PostQuantumTls {
+    # Schannel (system TLS), not SSH: prefer the hybrid post-quantum key exchange
+    $curve = 'X25519_MLKEM768'
+
+    try {
+        # Get-TlsEccCurve returns the whole list as one object; ForEach-Object unrolls it
+        $curves = @(Get-TlsEccCurve | ForEach-Object { $_ })
+        if ($curves.Count -gt 0 -and $curves[0] -eq $curve) {
+            Write-Status "$curve is already the preferred TLS curve" -Color "Green"
+            return
+        }
+
+        Write-Status "Making $curve the preferred TLS curve..."
+        Enable-TlsEccCurve -Name $curve -Position 0
+        Write-Status "$curve enabled. Takes effect after a restart." -Color "Green"
+    }
+    catch {
+        # Older Windows builds do not know the curve
+        Write-Status "Failed to enable $curve : $_" -Color "Red"
+    }
+}
+
+function Enable-WSL {
+    Write-Status "Enabling WSL..." -Color "Yellow"
+
+    # Enables the Windows features WSL needs; the distribution is installed by user.ps1
+    wsl --install --no-distribution
+    if ($LASTEXITCODE -ne 0) {
+        Write-Status "Failed to enable WSL (exit code $LASTEXITCODE)" -Color "Red"
+        return
+    }
+
+    Write-Status "WSL enabled. A restart is required before running user.ps1." -Color "Green"
 }
 
 function Get-PowerShellPaths {
@@ -260,7 +358,7 @@ function New-LocalProfileTemplate {
         return
     }
 
-    @'
+    $template = @'
 # Local PowerShell Profile Customizations
 # This file won't be overwritten by updates from the repository
 
@@ -282,36 +380,18 @@ function New-LocalProfileTemplate {
 # }
 
 Write-Host "Loaded local profile customizations"
-'@ | Out-File -FilePath $Path -Encoding utf8NoBOM
+'@
+    # Out-File -Encoding utf8NoBOM does not exist in Windows PowerShell 5.1
+    [System.IO.File]::WriteAllText($Path, $template, (New-Object System.Text.UTF8Encoding $false))
 
     Write-Host "Created local profile template at: $Path"
 }
 
 function Install-PowerShellProfile {
+    $tempFile = Join-Path $env:TEMP "Microsoft.PowerShell_profile.ps1"
+
     try {
         Write-Status "Starting PowerShell profile installation..." -Color "Yellow"
-
-        # Check admin privileges and warn if not admin
-        if (-not (Test-AdminPrivileges)) {
-            Write-Status "Warning: Running without administrator privileges. Some features may be limited." -Color "Yellow"
-            $continue = Read-Host "Do you want to continue? (Y/N)"
-            if ($continue -ne 'Y') {
-                Write-Status "Installation aborted. Please run as Administrator for full functionality." -Color "Red"
-                return
-            }
-        }
-
-        # Install package managers if not skipped
-        if (-not $SkipPackageManagers) {
-            Write-Status "Setting up package managers..." -Color "Yellow"
-
-            if (Test-AdminPrivileges) {
-                Install-WinGet
-                Install-Chocolatey
-            } else {
-                Write-Status "Skipping WinGet and Chocolatey installation (requires admin privileges)" -Color "Yellow"
-            }
-        }
 
         # Get profile paths
         $paths = Get-PowerShellPaths
@@ -326,9 +406,8 @@ function Install-PowerShellProfile {
         }
 
         # Download profile
-        $tempFile = Join-Path $env:TEMP "Microsoft.PowerShell_profile.ps1"
         Write-Status "Downloading profile from GitHub..."
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri $GITHUB_REPO_URL -OutFile $tempFile
 
         # Deploy profile
@@ -388,11 +467,43 @@ function Install-PowerShellProfile {
     }
 }
 
-# Run the installation
-if (-not $SkipBloatwareRemoval) {
-    Remove-DefaultBloat
-} else {
-    Write-Status "Skipping bloatware removal as requested" -Color "Yellow"
+function Start-Install {
+    # Machine-wide setup only; per-user steps live in user.ps1
+    if (-not (Test-AdminPrivileges)) {
+        Write-Status "install.ps1 must run as administrator. Run user.ps1 as your normal user afterwards." -Color "Red"
+        return
+    }
+
+    if (-not $SkipBloatwareRemoval) {
+        Remove-DefaultBloat
+    } else {
+        Write-Status "Skipping bloatware removal as requested" -Color "Yellow"
+    }
+
+    if (-not $SkipPackageManagers) {
+        Install-WinGet
+    }
+
+    if (-not $SkipPackages) {
+        # Before the packages, so Microsoft.OpenSSH.Preview registers ssh-agent afterwards
+        Remove-InboxOpenSSHClient
+        Install-WingetPackages
+    }
+
+    Install-NPipeRelay
+    Enable-PostQuantumTls
+
+    if (-not $SkipWSL) {
+        Enable-WSL
+    }
+
+    Install-PowerShellProfile
+
+    Write-Status "Next: restart Windows, then run user.ps1 as your normal user." -Color "Yellow"
+    $restart = Read-Host "Restart now? (y/n)"
+    if ($restart -eq 'y') {
+        Restart-Computer -Force
+    }
 }
-Install-NPipeRelay
-Install-PowerShellProfile -CreateSymLink:$CreateSymLink -Force:$Force -CreateLocalProfile:$CreateLocalProfile
+
+Start-Install

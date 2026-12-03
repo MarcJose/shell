@@ -41,7 +41,6 @@ function Install-RequiredModule {
         }
 
         Import-Module -Name $ModuleName -ErrorAction Stop
-        #Write-Host "Successfully imported $ModuleName"
     }
     catch {
         Write-Error "Failed to install/import $ModuleName : $_"
@@ -52,6 +51,7 @@ function Install-RequiredModule {
 Install-RequiredModule -ModuleName Terminal-Icons -SkipPublisherCheck
 Install-RequiredModule -ModuleName PSWindowsUpdate
 Install-RequiredModule -ModuleName PSReadLine -Scope AllUsers
+Install-RequiredModule -ModuleName PSScriptAnalyzer -Scope AllUsers
 
 # Configure PSReadLine if in ConsoleHost
 if ($host.Name -eq 'ConsoleHost') {
@@ -75,6 +75,9 @@ if ($host.Name -eq 'ConsoleHost') {
 
 # Enhanced terminal prompt with git integration
 function Prompt {
+    # Must be the first statement: every statement below resets $?
+    $lastCommandSucceeded = $?
+
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal] $identity
     $adminRole = [Security.Principal.WindowsBuiltInRole]::Administrator
@@ -83,7 +86,7 @@ function Prompt {
     $promptString = ""
 
     # Add last command status
-    $promptString += if ($?) {
+    $promptString += if ($lastCommandSucceeded) {
         "[$ESC[32m✔$ESC[0m]"
     } else {
         "[$ESC[31m✗$ESC[0m]"
@@ -148,54 +151,6 @@ function Invoke-RequireAdmin {
     }
 
     & $ScriptBlock
-}
-
-# Package Manager Installation Functions
-function Install-Scoop {
-    try {
-        if (Get-Command scoop -ErrorAction SilentlyContinue) {
-            Write-Host "Scoop is already installed"
-            return
-        }
-
-        Write-Host "Installing Scoop..."
-        Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
-        Invoke-RestMethod get.scoop.sh | Invoke-Expression
-
-        # Add extra buckets
-        Write-Host "Adding extra buckets..."
-        scoop bucket add extras
-        scoop bucket add java
-        scoop bucket add versions
-        scoop bucket add nerd-fonts
-
-        Write-Host "Updating Scoop..."
-        scoop update
-
-        Write-Host "Scoop installed successfully"
-    }
-    catch {
-        Write-Error "Failed to install Scoop: $_"
-    }
-}
-
-function Install-Chocolatey {
-    try {
-        if (Get-Command choco -ErrorAction SilentlyContinue) {
-            Write-Host "Chocolatey is already installed"
-            return
-        }
-
-        Write-Host "Installing Chocolatey..."
-        Set-ExecutionPolicy Bypass -Scope Process -Force
-        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-        Invoke-Expression ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-
-        Write-Host "Chocolatey installed successfully"
-    }
-    catch {
-        Write-Error "Failed to install Chocolatey: $_"
-    }
 }
 
 # Enhanced WSL management functions
@@ -312,20 +267,6 @@ function Update-AllSoftware {
                 winget upgrade --silent --force --recurse --include-unknown --accept-source-agreements --accept-package-agreements --all
             }
 
-            # Update Scoop packages
-            if (Get-Command scoop -ErrorAction SilentlyContinue) {
-                Write-Host "Updating Scoop and its packages..."
-                scoop update *
-                Write-Host "Cleaning Scoop cache..."
-                scoop cleanup *
-            }
-
-            # Update Chocolatey packages
-            if (Get-Command choco -ErrorAction SilentlyContinue) {
-                Write-Host "Updating Chocolatey packages..."
-                choco upgrade all -y
-            }
-
             # Update PowerShell modules
             Write-Host "Updating PowerShell modules..."
             Update-Module -Force
@@ -335,52 +276,6 @@ function Update-AllSoftware {
         catch {
             Write-Error "Failed to update software: $_"
         }
-    }
-}
-
-function Update-PackageManagers {
-    try {
-        # Update Scoop itself
-        if (Get-Command scoop -ErrorAction SilentlyContinue) {
-            Write-Host "Updating Scoop..."
-            scoop update
-        }
-
-        # Update Chocolatey itself
-        if (Get-Command choco -ErrorAction SilentlyContinue) {
-            Write-Host "Updating Chocolatey..."
-            choco upgrade chocolatey -y
-        }
-    }
-    catch {
-        Write-Error "Failed to update package managers: $_"
-    }
-}
-
-function Get-PackageManagerStatus {
-    try {
-        $status = @{
-            Winget = $false
-            Scoop = $false
-            Chocolatey = $false
-        }
-
-        if (Get-Command winget -ErrorAction SilentlyContinue) {
-            $status.Winget = $true
-        }
-
-        if (Get-Command scoop -ErrorAction SilentlyContinue) {
-            $status.Scoop = $true
-        }
-
-        if (Get-Command choco -ErrorAction SilentlyContinue) {
-            $status.Chocolatey = $true
-        }
-
-        return [PSCustomObject]$status
-    }
-    catch {
-        Write-Error "Failed to get package manager status: $_"
     }
 }
 
@@ -648,28 +543,6 @@ function grep {
     }
 }
 
-# List files.
-# https://www.man7.org/linux/man-pages/man1/ls.1.html
-function ls {
-    param(
-        [string]$Path = ".",
-        [switch]$Full
-    )
-
-    try {
-        $items = Get-ChildItem -Path $Path -Force
-        if ($Full) {
-            return $items | Format-Table -AutoSize
-        }
-        else {
-            return $items | Format-Wide -AutoSize
-        }
-    }
-    catch {
-        Write-Error "Failed to list directory: $_"
-    }
-}
-
 # List files (including hidden).
 # https://www.man7.org/linux/man-pages/man1/ls.1.html
 function lsh {
@@ -920,7 +793,7 @@ function sudo {
 function Edit-Profile {
     try {
         if (Test-CommandExists $EDITOR) {
-            & $EDITOR $PROFILE.CurrentUserAllHosts
+            & $EDITOR $PROFILE.CurrentUserCurrentHost
         }
         else {
             Write-Error "Default editor not found: $EDITOR"
@@ -1013,13 +886,15 @@ function Set-UpdateChecked {
 
 # Enhanced Update-PowerShell-Profile function
 function Update-PowerShell-Profile {
+    # Set before try: finally removes it even when the connection check throws
+    $tempFile = Join-Path $env:TEMP "Microsoft.PowerShell_profile.ps1"
+
     try {
         if (-not (Test-InternetConnection)) {
             throw "No internet connection available"
         }
 
         #Write-Host "Checking for profile updates..."
-        $tempFile = Join-Path $env:TEMP "Microsoft.PowerShell_profile.ps1"
         $paths = Get-PowerShellPaths
 
         # Create directories if they don't exist
@@ -1034,7 +909,7 @@ function Update-PowerShell-Profile {
         Invoke-WebRequest -Uri $GITHUB_REPO_URL -OutFile $tempFile
 
         # Compare hashes
-        $currentHash = Get-FileHash $PROFILE -ErrorAction SilentlyContinue
+        $currentHash = Get-FileHash $paths.PS7.Profile -ErrorAction SilentlyContinue
         $newHash = Get-FileHash $tempFile
 
         if ($newHash.Hash -ne $currentHash.Hash) {
@@ -1042,14 +917,14 @@ function Update-PowerShell-Profile {
 
             # Update profile
             Copy-Item -Path $tempFile -Destination $paths.PS7.Profile -Force
-            Write-Host "Profile updated successfully"
 
-            # Create SymLink for PWSH 5
-            Write-Host "Creating symbolic link for PowerShell 5..."
-            if (Test-Path $paths.PS5.Profile) {
-                Remove-Item $paths.PS5.Profile -Force
+            # A symlink from install.ps1 -CreateSymLink already points at the PS7 profile.
+            # Creating one needs admin rights, so a separate PS5 copy stays a copy.
+            $ps5Profile = Get-Item $paths.PS5.Profile -Force -ErrorAction SilentlyContinue
+            if (-not $ps5Profile -or $ps5Profile.LinkType -ne 'SymbolicLink') {
+                Copy-Item -Path $tempFile -Destination $paths.PS5.Profile -Force
             }
-            New-Item -ItemType SymbolicLink -Path $paths.PS5.Profile -Target $paths.PS7.Profile
+            Write-Host "Profile updated successfully"
 
             # Reload profile
             Write-Host "Profile initialization complete!"
@@ -1073,6 +948,7 @@ function Update-PowerShell-Profile {
 
 # Set default editor.
 $EDITOR = if (Test-CommandExists notepad++) { 'notepad++' }
+          elseif (Test-Path "$env:ProgramFiles\Notepad++\notepad++.exe") { "$env:ProgramFiles\Notepad++\notepad++.exe" }
           elseif (Test-CommandExists code) { 'code' }
           elseif (Test-CommandExists vim) { 'vim' }
           else { 'notepad' }
@@ -1080,9 +956,7 @@ Set-Alias -Name edit -Value $EDITOR
 
 # Create common aliases
 Set-Alias -Name ll -Value Get-ChildItem
-Set-Alias -Name touch -Value New-Item
 Set-Alias -Name whereis -Value which
-Set-Alias -Name sudo -Value Start-ProcessAsAdmin
 
 # Check for updates once per boot
 if (-not (Test-UpdateCheckedSinceBoot)) {

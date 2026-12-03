@@ -43,7 +43,9 @@ wget -O ~/.zshrc   "https://raw.githubusercontent.com/MarcJose/shell/main/wsl-ub
 
 ### Windows (PowerShell)
 
-#### As Administrator
+#### 1. As Administrator
+
+Removes preinstalled apps and the inbox OpenSSH client, installs the winget packages (including a current OpenSSH) and npiperelay, prefers post-quantum TLS, enables WSL and deploys the PowerShell profile. Restart Windows afterwards.
 
 ```powershell
 Set-ExecutionPolicy Unrestricted -Force
@@ -51,25 +53,15 @@ Set-ExecutionPolicy Unrestricted -Force
 iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/install.ps1) } -CreateSymLink -Force -CreateLocalProfile"
 ```
 
-#### As User
+Switches to leave out steps: `-SkipBloatwareRemoval`, `-SkipPackageManagers`, `-SkipPackages`, `-SkipWSL`.
 
-This script activates the [WSL](https://learn.microsoft.com/de-de/windows/wsl/about). So you will have to activate the "Windows Virtual Machine Platform" and "Windows Subsystem for Linux" features in the Windows settings.
+#### 2. As User (after the restart)
 
-You can do this by either using the Windows GUI or by running the following command in an elevated PowerShell session:
-
-```powershell
-# Enabling Windows Subsystem for Linux
-dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
-
-# Enabling Virtual Machine Platform.
-dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
-```
-
-Then you should restart so Windows can activate the required features before continuing with the installation script:
+Writes `~/.wslconfig` and installs Ubuntu in WSL.
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser Bypass -Force
-iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/custom.ps1) } -Force"
+iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/user.ps1) }"
 ```
 
 If you want to enable certain services in WSL on boot you can execute this as administrator:
