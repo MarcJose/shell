@@ -45,7 +45,7 @@ wget -O ~/.zshrc   "https://raw.githubusercontent.com/MarcJose/shell/main/wsl-ub
 
 #### 1. As Administrator
 
-Removes preinstalled apps and the inbox OpenSSH client, installs the winget packages (including a current OpenSSH) and npiperelay, prefers post-quantum TLS, enables WSL and deploys the PowerShell profile. Restart Windows afterwards.
+Removes preinstalled apps and the inbox OpenSSH client, installs the winget packages (including a current OpenSSH) and npiperelay, prefers post-quantum TLS, enables long paths and WSL and deploys the PowerShell profile. Restart Windows afterwards.
 
 ```powershell
 Set-ExecutionPolicy Unrestricted -Force;
@@ -56,12 +56,27 @@ Switches to leave out steps: `-SkipBloatwareRemoval`, `-SkipPackageManagers`, `-
 
 #### 2. As User (after the restart)
 
-Installs PowerShell 7 for the user (MSIX), adds post-quantum `KexAlgorithms` to `~/.ssh/config`, writes `~/.wslconfig` and installs Ubuntu in WSL.
+Installs PowerShell 7 for the user (MSIX), adds post-quantum `KexAlgorithms` to `~/.ssh/config`, applies the Windows preferences, writes `~/.wslconfig` and installs Ubuntu in WSL.
+
+Windows preferences:
+
+- Dark mode, automatic accent color on Start, taskbar and title bars
+- Taskbar: Start button on the left, no search box, task view, chat or Copilot button, only on the main display, all pins removed (first run only), clock in the notification center
+- Start: more pins, no most used or recently added apps, no recommendations
+- Search: no web results, no cloud content, no search history
+- Lock screen without Windows Spotlight and widgets
+- No silent reinstall of removed apps, no tips, suggestions or advertising ID
+- Explorer: file extensions and hidden files shown, opens "This PC", no frequent folders, recommendations or cloud files on Home, copy dialog with details, classic context menu
+- Clipboard history, text suggestions for the hardware keyboard, no game mode or Game Bar on the Xbox button, Windows Terminal as default terminal
+
+Explorer restarts at the end.
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser Bypass -Force;
 iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/user.ps1) }";
 ```
+
+Switches to leave out steps: `-SkipPreferences`, `-SkipWSL`.
 
 If you want to enable certain services in WSL on boot you can execute this as administrator:
 

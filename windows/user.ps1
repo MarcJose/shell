@@ -3,6 +3,7 @@
 # and Windows was restarted.
 param(
     [string]$Distribution = 'Ubuntu',
+    [switch]$SkipPreferences,
     [switch]$SkipWSL
 )
 
@@ -103,6 +104,133 @@ Host *
 "@
 }
 
+function Set-RegistryValue {
+    param(
+        [string]$Path,
+        [string]$Name,
+        [object]$Value,
+        [string]$Type = 'DWord'
+    )
+    try {
+        if (-not (Test-Path $Path)) {
+            New-Item -Path $Path -Force | Out-Null
+        }
+        New-ItemProperty -Path $Path -Name $Name -Value $Value -PropertyType $Type -Force | Out-Null
+    }
+    catch {
+        Write-Status "Could not set $Path\$Name`: $_" -Color "Yellow"
+    }
+}
+
+function Set-WindowsPreferences {
+    Write-Status "Applying Windows preferences..." -Color "Yellow"
+
+    $advanced = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+    $search = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search'
+    $cdm = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+
+    # Dark mode, automatic accent color on Start, taskbar and title bars
+    $personalize = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    Set-RegistryValue $personalize 'AppsUseLightTheme' 0
+    Set-RegistryValue $personalize 'SystemUsesLightTheme' 0
+    Set-RegistryValue $personalize 'ColorPrevalence' 1
+    Set-RegistryValue 'HKCU:\Software\Microsoft\Windows\DWM' 'ColorPrevalence' 1
+    Set-RegistryValue 'HKCU:\Control Panel\Desktop' 'AutoColorization' 1
+
+    # Taskbar: Start button on the left, no search box, task view, chat or Copilot button,
+    # only on the main display, clock in the notification center
+    Set-RegistryValue $advanced 'TaskbarAl' 0
+    Set-RegistryValue $search 'SearchboxTaskbarMode' 0
+    Set-RegistryValue $advanced 'ShowTaskViewButton' 0
+    Set-RegistryValue $advanced 'TaskbarMn' 0
+    Set-RegistryValue $advanced 'ShowCopilotButton' 0
+    Set-RegistryValue $advanced 'MMTaskbarEnabled' 0
+    Set-RegistryValue $advanced 'ShowClockInNotificationCenter' 1
+
+    # Start menu: more pins, no most used or recently added apps, no recommendations
+    Set-RegistryValue $advanced 'Start_Layout' 1
+    Set-RegistryValue $advanced 'Start_TrackProgs' 0
+    Set-RegistryValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Start' 'ShowFrequentList' 0
+    Set-RegistryValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Start' 'ShowRecentList' 0
+    Set-RegistryValue $advanced 'Start_TrackDocs' 0
+    Set-RegistryValue $advanced 'Start_IrisRecommendations' 0
+    Set-RegistryValue $advanced 'Start_AccountNotifications' 0
+
+    # Search: no web results, no cloud content (Microsoft and work account), no history
+    $searchSettings = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+    Set-RegistryValue $search 'BingSearchEnabled' 0
+    Set-RegistryValue 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 1
+    Set-RegistryValue $searchSettings 'IsMSACloudSearchEnabled' 0
+    Set-RegistryValue $searchSettings 'IsAADCloudSearchEnabled' 0
+    Set-RegistryValue $searchSettings 'IsDeviceSearchHistoryEnabled' 0
+
+    # Lock screen without Windows Spotlight and widgets
+    Set-RegistryValue $cdm 'RotatingLockScreenEnabled' 0
+    Set-RegistryValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lock Screen' 'LockScreenWidgetsEnabled' 0
+
+    # No silent reinstall of removed apps, no tips and suggestions, no advertising ID
+    foreach ($name in @(
+            'SilentInstalledAppsEnabled'
+            'PreInstalledAppsEnabled'
+            'OemPreInstalledAppsEnabled'
+            'SystemPaneSuggestionsEnabled'
+            'SoftLandingEnabled'
+            'RotatingLockScreenOverlayEnabled'
+            'SubscribedContent-310093Enabled'   # Welcome experience after updates
+            'SubscribedContent-338387Enabled'   # Fun facts on the lock screen
+            'SubscribedContent-338388Enabled'   # Suggestions in Start
+            'SubscribedContent-338389Enabled'   # Tips
+            'SubscribedContent-338393Enabled'   # Suggestions in Settings
+            'SubscribedContent-353694Enabled'   # Suggestions in Settings
+            'SubscribedContent-353696Enabled'   # Suggestions in Settings
+        )) {
+        Set-RegistryValue $cdm $name 0
+    }
+    Set-RegistryValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' 'Enabled' 0
+
+    # Explorer: file extensions and hidden files, open "This PC", no frequent folders,
+    # recommendations or cloud files on Home, copy dialog with details
+    $explorer = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer'
+    Set-RegistryValue $advanced 'HideFileExt' 0
+    Set-RegistryValue $advanced 'Hidden' 1
+    Set-RegistryValue $advanced 'LaunchTo' 1
+    Set-RegistryValue $explorer 'ShowFrequent' 0
+    Set-RegistryValue $explorer 'ShowRecommendations' 0
+    Set-RegistryValue $explorer 'ShowCloudFilesInQuickAccess' 0
+    Set-RegistryValue "$explorer\OperationStatusManager" 'EnthusiastMode' 1
+
+    # Clipboard history (Win+V), text suggestions for the hardware keyboard in all languages
+    Set-RegistryValue 'HKCU:\Software\Microsoft\Clipboard' 'EnableClipboardHistory' 1
+    Set-RegistryValue 'HKCU:\Software\Microsoft\Input\Settings' 'EnableHwkbTextPrediction' 1
+    Set-RegistryValue 'HKCU:\Software\Microsoft\Input\Settings' 'MultilingualEnabled' 1
+
+    # No game mode, the Xbox button does not open the Game Bar
+    Set-RegistryValue 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 0
+    Set-RegistryValue 'HKCU:\Software\Microsoft\GameBar' 'UseNexusForGameBarEnabled' 0
+
+    # Windows Terminal as the default terminal (the IDs are those of Windows Terminal)
+    Set-RegistryValue 'HKCU:\Console\%%Startup' 'DelegationConsole' '{2EACA947-7F5F-4CFA-BA87-8F7FBEEFBE69}' 'String'
+    Set-RegistryValue 'HKCU:\Console\%%Startup' 'DelegationTerminal' '{E12CFF52-A866-4C77-9A90-F570A7AA2C6B}' 'String'
+
+    # Classic context menu without "Show more options"
+    Set-RegistryValue 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' '(default)' '' 'String'
+
+    # Unpin everything from the taskbar, only on the first run so later pins survive
+    $marker = 'HKCU:\Software\MarcJose\shell'
+    if (-not (Get-ItemProperty -Path $marker -Name 'TaskbarPinsCleared' -ErrorAction SilentlyContinue)) {
+        Write-Status "Unpinning all apps from the taskbar..."
+        Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband' -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\*" -Force -ErrorAction SilentlyContinue
+        Set-RegistryValue $marker 'TaskbarPinsCleared' 1
+    }
+
+    # Killed rather than closed, so Explorer cannot write its old state back.
+    # Windows starts it again by itself.
+    Write-Status "Restarting Explorer..."
+    Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+    Write-Status "Windows preferences applied" -Color "Green"
+}
+
 function Install-WSLDistribution {
     if (-not (Get-Command wsl -ErrorAction SilentlyContinue)) {
         throw "wsl.exe not found. Run install.ps1 as administrator and restart Windows first."
@@ -137,6 +265,10 @@ function Start-UserSetup {
     try {
         Install-UserWingetPackages
         Set-SSHConfig
+
+        if (-not $SkipPreferences) {
+            Set-WindowsPreferences
+        }
 
         if (-not $SkipWSL) {
             Write-WSLConfig

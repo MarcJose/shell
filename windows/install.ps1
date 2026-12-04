@@ -27,102 +27,56 @@ function Test-AdminPrivileges {
 }
 
 function Remove-DefaultBloat {
+    # Windows 11 apps. Some only exist in older 11 builds (Cortana, Mail, Maps, People,
+    # Movies & TV) or arrive later through the Store (Copilot, Office Hub, Family).
+    # Kept on purpose: Store, App Installer (winget), Terminal, Notepad, Paint, Photos,
+    # Calculator, Camera, codecs, Edge, Teams, OneDrive and Microsoft.ScreenSketch
+    # (the Snipping Tool behind Win+Shift+S).
     $apps = @(
-        "Microsoft.549981C3F5F10"
-        "Microsoft.3DBuilder"
-        "Microsoft.Appconnector"
-        "Microsoft.BingFinance"
+        "Clipchamp.Clipchamp"
+        "Microsoft.549981C3F5F10"               # Cortana
         "Microsoft.BingNews"
-        "Microsoft.BingSports"
-        "Microsoft.BingTranslator"
+        "Microsoft.BingSearch"
         "Microsoft.BingWeather"
-        "Microsoft.FreshPaint"
-        "Microsoft.GamingServices"
-        "Microsoft.Microsoft3DViewer"
-        "Microsoft.MicrosoftPowerBIForWindows"
+        "Microsoft.Copilot"
+        "Microsoft.Edge.GameAssist"
+        "Microsoft.GamingApp"                   # Xbox
+        "Microsoft.GetHelp"
+        "Microsoft.Getstarted"                  # Tips
+        "Microsoft.MicrosoftOfficeHub"
         "Microsoft.MicrosoftSolitaireCollection"
         "Microsoft.MicrosoftStickyNotes"
-        "Microsoft.MinecraftUWP"
-        "Microsoft.NetworkSpeedTest"
+        "Microsoft.OutlookForWindows"
         "Microsoft.People"
-        "Microsoft.Print3D"
-        "Microsoft.SkypeApp"
-        "Microsoft.Wallet"
+        "Microsoft.PowerAutomateDesktop"
+        "Microsoft.Todos"
+        "Microsoft.Windows.DevHome"
         "Microsoft.WindowsAlarms"
-        "microsoft.windowscommunicationsapps"
+        "microsoft.windowscommunicationsapps"   # Mail and Calendar
+        "Microsoft.WindowsFeedbackHub"
         "Microsoft.WindowsMaps"
-        "Microsoft.WindowsPhone"
         "Microsoft.WindowsSoundRecorder"
         "Microsoft.Xbox.TCUI"
-        "Microsoft.XboxApp"
-        "Microsoft.XboxGameOverlay"
         "Microsoft.XboxGamingOverlay"
+        "Microsoft.XboxIdentityProvider"
         "Microsoft.XboxSpeechToTextOverlay"
-        "Microsoft.YourPhone"
-        "Microsoft.ZuneMusic"
-        "Microsoft.ZuneVideo"
-        "Microsoft.CommsPhone"
-        "Microsoft.ConnectivityStore"
-        "Microsoft.GetHelp"
-        "Microsoft.Getstarted"
-        "Microsoft.Messaging"
-        "Microsoft.OneConnect"
-        "Microsoft.WindowsFeedbackHub"
-        "Microsoft.BingFoodAndDrink"
-        "Microsoft.BingHealthAndFitness"
-        "Microsoft.BingTravel"
-        "Microsoft.WindowsReadingList"
-        "Microsoft.MixedReality.Portal"
-        "Microsoft.ScreenSketch"
-        "2FE3CB00.PicsArt-PhotoStudio"
-        "46928bounde.EclipseManager"
-        "4DF9E0F8.Netflix"
-        "613EBCEA.PolarrPhotoEditorAcademicEdition"
-        "6Wunderkinder.Wunderlist"
-        "7EE7776C.LinkedInforWindows"
-        "89006A2E.AutodeskSketchBook"
-        "9E2F88E3.Twitter"
-        "A278AB0D.DisneyMagicKingdoms"
-        "A278AB0D.MarchofEmpires"
-        "ActiproSoftwareLLC.562882FEEB491"
-        "CAF9E577.Plex"
-        "ClearChannelRadioDigital.iHeartRadio"
-        "D52A8D61.FarmVille2CountryEscape"
-        "D5EA27B7.Duolingo-LearnLanguagesforFree"
-        "DB6EA5DB.CyberLinkMediaSuiteEssentials"
-        "DolbyLaboratories.DolbyAccess"
-        "Drawboard.DrawboardPDF"
-        "Facebook.Facebook"
-        "Fitbit.FitbitCoach"
-        "Flipboard.Flipboard"
-        "GAMELOFTSA.Asphalt8Airborne"
-        "KeeperSecurityInc.Keeper"
-        "NORDCURRENT.COOKINGFEVER"
-        "PandoraMediaInc.29680B314EFC2"
-        "Playtika.CaesarsSlotsFreeCasino"
-        "ShazamEntertainmentLtd.Shazam"
-        "SlingTVLLC.SlingTV"
-        "SpotifyAB.SpotifyMusic"
-        "TheNewYorkTimes.NYTCrossword"
-        "ThumbmunkeysLtd.PhototasticCollage"
-        "TuneIn.TuneInRadio"
-        "WinZipComputing.WinZipUniversal"
-        "XINGAG.XING"
-        "flaregamesGmbH.RoyalRevolt2"
-        "king.com.*"
-        "king.com.BubbleWitch3Saga"
-        "king.com.CandyCrushSaga"
-        "king.com.CandyCrushSodaSaga"
-        "Microsoft.Advertising.Xaml"
+        "Microsoft.YourPhone"                   # Phone Link
+        "Microsoft.ZuneMusic"                   # Media Player
+        "Microsoft.ZuneVideo"                   # Movies & TV
+        "MicrosoftCorporationII.MicrosoftFamily"
+        "MicrosoftCorporationII.QuickAssist"
+        "MicrosoftWindows.Client.WebExperience" # Widgets
+        "MicrosoftWindows.CrossDevice"          # Phone Link companion
     )
 
     Write-Status "Removing bloat packages..." -Color "Yellow"
+    # Reading the provisioned packages is slow, so only once
+    $provisioned = @(Get-AppxProvisionedPackage -Online)
     foreach ($app in $apps) {
         try {
             Get-AppxPackage -Name $app -AllUsers | Remove-AppxPackage -AllUsers
-            Get-AppXProvisionedPackage -Online | Where-Object DisplayName -Like $app | Remove-AppxProvisionedPackage -Online
-            $appPath = "$Env:LOCALAPPDATA\Packages\$app*"
-            Remove-Item $appPath -Recurse -Force -ErrorAction SilentlyContinue
+            $provisioned | Where-Object DisplayName -EQ $app | Remove-AppxProvisionedPackage -Online | Out-Null
+            Remove-Item "$Env:LOCALAPPDATA\Packages\$app*" -Recurse -Force -ErrorAction SilentlyContinue
         }
         catch {
             Write-Status "Failed to remove bloat package '$app': $_" -Color "Red"
@@ -317,6 +271,18 @@ function Enable-PostQuantumTls {
     }
 }
 
+function Enable-LongPaths {
+    # Paths over 260 characters, for Git checkouts and node_modules
+    Write-Status "Enabling long paths..."
+    try {
+        Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -Value 1 -Type DWord
+        Write-Status "Long paths enabled" -Color "Green"
+    }
+    catch {
+        Write-Status "Failed to enable long paths: $_" -Color "Red"
+    }
+}
+
 function Enable-WSL {
     Write-Status "Enabling WSL..." -Color "Yellow"
 
@@ -493,6 +459,7 @@ function Start-Install {
 
     Install-NPipeRelay
     Enable-PostQuantumTls
+    Enable-LongPaths
 
     if (-not $SkipWSL) {
         Enable-WSL
