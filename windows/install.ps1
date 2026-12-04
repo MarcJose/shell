@@ -273,6 +273,13 @@ function Enable-PostQuantumTls {
     }
 }
 
+function Remove-PublicDesktopShortcuts {
+    # Installers put their shortcuts on the desktop of all users, updates often again
+    Write-Status "Deleting the shortcuts on the public desktop..."
+    Get-ChildItem -Path "$env:PUBLIC\Desktop" -Filter '*.lnk' -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+}
+
 function Enable-LongPaths {
     # Paths over 260 characters, for Git checkouts and node_modules
     Write-Status "Enabling long paths..."
@@ -458,6 +465,8 @@ function Start-Install {
         Remove-InboxOpenSSHClient
         Install-WingetPackages
     }
+
+    Remove-PublicDesktopShortcuts
 
     Install-NPipeRelay
     Enable-PostQuantumTls

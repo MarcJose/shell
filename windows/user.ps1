@@ -216,13 +216,38 @@ function Set-WindowsPreferences {
     # Classic context menu without "Show more options"
     Set-RegistryValue 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' '(default)' '' 'String'
 
-    # Unpin everything from the taskbar, only on the first run so later pins survive
+    # Ask before moving files to the Recycle Bin: bit 0x04 of byte 4 in ShellState
+    # is fNoConfirmRecycle
+    $shellState = (Get-ItemProperty -Path $explorer -Name 'ShellState' -ErrorAction SilentlyContinue).ShellState
+    if ($shellState -and $shellState.Length -gt 4) {
+        $shellState[4] = $shellState[4] -band 0xFB
+        Set-RegistryValue $explorer 'ShellState' $shellState 'Binary'
+    } else {
+        Write-Status "ShellState not found, delete confirmation not changed" -Color "Yellow"
+    }
+
+    # Desktop: only the Recycle Bin of the system icons
+    $desktopIcons = "$explorer\HideDesktopIcons\NewStartPanel"
+    Set-RegistryValue $desktopIcons '{645FF040-5081-101B-9F08-00AA002F954E}' 0   # Recycle Bin
+    Set-RegistryValue $desktopIcons '{20D04FE0-3AEA-1069-A2D8-08002B30309D}' 1   # This PC
+    Set-RegistryValue $desktopIcons '{59031a47-3f72-44a7-89c5-5595fe6b30ee}' 1   # User folder
+    Set-RegistryValue $desktopIcons '{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}' 1   # Network
+    Set-RegistryValue $desktopIcons '{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}' 1   # Control Panel
+    Set-RegistryValue $desktopIcons '{2cc5ca98-6485-489a-920e-b3e88a6ccce3}' 1   # Learn about this picture
+
+    # Only on the first run, so pins and shortcuts made later survive:
+    # unpin everything from the taskbar, delete the shortcuts on the desktop
     $marker = 'HKCU:\Software\MarcJose\shell'
-    if (-not (Get-ItemProperty -Path $marker -Name 'TaskbarPinsCleared' -ErrorAction SilentlyContinue)) {
+    if (-not (Get-ItemProperty -Path $marker -Name 'FirstRunCleanupDone' -ErrorAction SilentlyContinue)) {
         Write-Status "Unpinning all apps from the taskbar..."
         Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband' -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\*" -Force -ErrorAction SilentlyContinue
-        Set-RegistryValue $marker 'TaskbarPinsCleared' 1
+
+        Write-Status "Deleting the shortcuts on the desktop..."
+        Get-ChildItem -Path ([Environment]::GetFolderPath('Desktop')) -Filter '*.lnk' -ErrorAction SilentlyContinue |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+
+        Set-RegistryValue $marker 'FirstRunCleanupDone' 1
     }
 
     # Killed rather than closed, so Explorer cannot write its old state back.
