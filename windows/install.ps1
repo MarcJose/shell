@@ -280,6 +280,31 @@ function Remove-PublicDesktopShortcuts {
         Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
+function Set-MachinePolicies {
+    # Policies for all users. They need admin rights: normal users cannot write to
+    # Software\Policies, not even in HKCU.
+    $policies = @(
+        # No web results in the Start menu search
+        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Explorer'; Name = 'DisableSearchBoxSuggestions'; Value = 1 }
+        # No widgets (the weather on the taskbar). Removing the package is not always
+        # enough, and the user setting TaskbarDa is protected against scripts.
+        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'; Name = 'AllowNewsAndInterests'; Value = 0 }
+    )
+
+    Write-Status "Setting machine policies..."
+    foreach ($policy in $policies) {
+        try {
+            if (-not (Test-Path $policy.Path)) {
+                New-Item -Path $policy.Path -Force | Out-Null
+            }
+            New-ItemProperty -Path $policy.Path -Name $policy.Name -Value $policy.Value -PropertyType DWord -Force | Out-Null
+        }
+        catch {
+            Write-Status "Failed to set $($policy.Path)\$($policy.Name): $_" -Color "Red"
+        }
+    }
+}
+
 function Enable-LongPaths {
     # Paths over 260 characters, for Git checkouts and node_modules
     Write-Status "Enabling long paths..."
@@ -471,6 +496,7 @@ function Start-Install {
     Install-NPipeRelay
     Enable-PostQuantumTls
     Enable-LongPaths
+    Set-MachinePolicies
 
     if (-not $SkipWSL) {
         Enable-WSL

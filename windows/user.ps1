@@ -157,10 +157,10 @@ function Set-WindowsPreferences {
     Set-RegistryValue $advanced 'Start_IrisRecommendations' 0
     Set-RegistryValue $advanced 'Start_AccountNotifications' 0
 
-    # Search: no web results, no cloud content (Microsoft and work account), no history
+    # Search: no web results, no cloud content (Microsoft and work account), no history.
+    # The policy that turns off web results entirely needs admin rights: install.ps1.
     $searchSettings = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
     Set-RegistryValue $search 'BingSearchEnabled' 0
-    Set-RegistryValue 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 1
     Set-RegistryValue $searchSettings 'IsMSACloudSearchEnabled' 0
     Set-RegistryValue $searchSettings 'IsAADCloudSearchEnabled' 0
     Set-RegistryValue $searchSettings 'IsDeviceSearchHistoryEnabled' 0
