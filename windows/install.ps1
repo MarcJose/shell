@@ -286,9 +286,9 @@ function Set-MachinePolicies {
     $policies = @(
         # No web results in the Start menu search
         @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Explorer'; Name = 'DisableSearchBoxSuggestions'; Value = 1 }
-        # No widgets (the weather on the taskbar). Removing the package is not always
-        # enough, and the user setting TaskbarDa is protected against scripts.
-        @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'; Name = 'AllowNewsAndInterests'; Value = 0 }
+        # Not here: the widgets policy (Dsh\AllowNewsAndInterests). Windows blocks scripts
+        # from writing it (UCPD), and removing MicrosoftWindows.Client.WebExperience in
+        # Remove-DefaultBloat is enough; the weather on the taskbar is gone after a restart.
     )
 
     Write-Status "Setting machine policies..."

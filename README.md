@@ -45,7 +45,7 @@ wget -O ~/.zshrc   "https://raw.githubusercontent.com/MarcJose/shell/main/wsl-ub
 
 #### 1. As Administrator
 
-Removes preinstalled apps and the inbox OpenSSH client, installs the winget packages (including a current OpenSSH) and npiperelay, deletes the shortcuts on the public desktop, prefers post-quantum TLS, turns off web results in the Start menu search and widgets, enables long paths and WSL and deploys the PowerShell profile. Restart Windows afterwards.
+Removes preinstalled apps and the inbox OpenSSH client, installs the winget packages (including a current OpenSSH) and npiperelay, deletes the shortcuts on the public desktop, prefers post-quantum TLS, turns off web results in the Start menu search, enables long paths and WSL and deploys the PowerShell profile. Restart Windows afterwards.
 
 ```powershell
 Set-ExecutionPolicy Unrestricted -Force;
