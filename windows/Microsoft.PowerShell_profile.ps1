@@ -48,7 +48,7 @@ function Install-RequiredModule {
 Install-RequiredModule -ModuleName Terminal-Icons -SkipPublisherCheck
 Install-RequiredModule -ModuleName PSWindowsUpdate
 Install-RequiredModule -ModuleName PSReadLine -Scope AllUsers
-Install-RequiredModule -ModuleName PSScriptAnalyzer -Scope AllUsers
+#Install-RequiredModule -ModuleName PSScriptAnalyzer -Scope AllUsers
 
 # Configure PSReadLine if in ConsoleHost
 if ($host.Name -eq 'ConsoleHost') {
