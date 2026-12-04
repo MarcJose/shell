@@ -68,7 +68,8 @@ function Install-UserWingetPackages {
     $failed = @()
     foreach ($id in $userPackages) {
         Write-Status "Installing $id..."
-        winget install --exact --id $id --scope user --silent `
+        # Only the winget source, see install.ps1
+        winget install --exact --id $id --source winget --scope user --silent `
             --accept-source-agreements --accept-package-agreements --disable-interactivity
 
         # 0x8A15002B: no newer version available, 0x8A150061: already installed

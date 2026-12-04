@@ -197,7 +197,9 @@ function Install-WingetPackages {
     $failed = @()
     foreach ($package in $packages) {
         Write-Status "Installing $($package.Id)..."
-        $wingetArgs = @('install', '--exact', '--id', $package.Id, '--silent',
+        # Only the winget source: searching msstore as well fails on some networks
+        # and older winget versions (0x8A15005E, certificate pinning)
+        $wingetArgs = @('install', '--exact', '--id', $package.Id, '--source', 'winget', '--silent',
                         '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity')
         if ($package.Scope) {
             $wingetArgs += @('--scope', $package.Scope)
@@ -235,7 +237,7 @@ function Remove-InboxOpenSSHClient {
         # If the package was already installed, reinstall it so its services are registered again.
         if (Test-Path "$env:ProgramFiles\OpenSSH\ssh.exe") {
             Write-Status "Reinstalling Microsoft.OpenSSH.Preview to restore its services..."
-            winget install --exact --id Microsoft.OpenSSH.Preview --scope machine --force --silent `
+            winget install --exact --id Microsoft.OpenSSH.Preview --source winget --scope machine --force --silent `
                 --accept-source-agreements --accept-package-agreements --disable-interactivity
             if ($LASTEXITCODE -ne 0) {
                 Write-Status ("Reinstalling Microsoft.OpenSSH.Preview failed (0x{0:X8})" -f $LASTEXITCODE) -Color "Red"
