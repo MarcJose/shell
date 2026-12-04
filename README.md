@@ -97,6 +97,16 @@ $Task = New-ScheduledTask -Action $Action -Trigger $Trigger -Settings $Settings
 Register-ScheduledTask -TaskName "WSL Docker Service Startup" -InputObject $Task -User "SYSTEM"
 ```
 
+### Testing the Windows setup
+
+`tools/new-windows-test-vm.ps1` creates a Hyper-V VM (Windows 11, nested virtualization for WSL) to try the scripts on a fresh Windows. Run it in an elevated PowerShell on the host:
+
+```powershell
+.\tools\new-windows-test-vm.ps1 -IsoPath C:\path\to\Win11.iso
+```
+
+Press a key at "Press any key to boot from CD or DVD", install Windows, then take a checkpoint (`Checkpoint-VM -Name shell-test-win11 -SnapshotName fresh`) to go back to before each test run.
+
 ## Updates
 
 Configurations automatically update on shell startup after system reboot by pulling the latest version from this repository.
