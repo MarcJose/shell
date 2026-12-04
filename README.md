@@ -49,7 +49,6 @@ Removes preinstalled apps and the inbox OpenSSH client, installs the winget pack
 
 ```powershell
 Set-ExecutionPolicy Unrestricted -Force;
-[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072;
 iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/install.ps1) } -CreateSymLink -Force -CreateLocalProfile";
 ```
 

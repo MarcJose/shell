@@ -408,7 +408,6 @@ function Install-PowerShellProfile {
 
         # Download profile
         Write-Status "Downloading profile from GitHub..."
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri $GITHUB_REPO_URL -OutFile $tempFile
 
         # Deploy profile
