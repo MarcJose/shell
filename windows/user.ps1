@@ -268,24 +268,31 @@ function Install-WSLDistribution {
 
     if ($installed -contains $Distribution) {
         Write-Status "$Distribution is already installed" -Color "Green"
-        return
+    } else {
+        Write-Status "Installing $Distribution. Create your Linux user, then type 'exit' to continue here." -Color "Yellow"
+        wsl --install --distribution $Distribution
+        if ($LASTEXITCODE -ne 0) {
+            throw "wsl --install --distribution $Distribution failed with exit code $LASTEXITCODE"
+        }
+
+        # Let the virtual disk give unused space back to Windows. Only right after the
+        # installation: the disk must not be in use, and after "wsl --terminate" WSL still
+        # holds it (ERROR_SHARING_VIOLATION), so this needs "wsl --shutdown", which would
+        # stop every running distribution on a later run.
+        Write-Status "Enabling sparse virtual disk for $Distribution..."
+        wsl --shutdown
+        wsl --manage $Distribution --set-sparse true
+        if ($LASTEXITCODE -ne 0) {
+            Write-Status "Could not enable the sparse virtual disk (exit code $LASTEXITCODE). Later: wsl --shutdown; wsl --manage $Distribution --set-sparse true" -Color "Yellow"
+        }
     }
 
-    Write-Status "Installing $Distribution. Create your Linux user, then type 'exit' to continue here." -Color "Yellow"
-    wsl --install --distribution $Distribution
+    # Docker Desktop registers docker-desktop when it first starts, often before the
+    # distribution is installed, and the first one registered becomes the default
+    Write-Status "Making $Distribution the default distribution..."
+    wsl --set-default $Distribution
     if ($LASTEXITCODE -ne 0) {
-        throw "wsl --install --distribution $Distribution failed with exit code $LASTEXITCODE"
-    }
-
-    # Let the virtual disk give unused space back to Windows. Only right after the
-    # installation: the disk must not be in use, and after "wsl --terminate" WSL still
-    # holds it (ERROR_SHARING_VIOLATION), so this needs "wsl --shutdown", which would
-    # stop every running distribution on a later run.
-    Write-Status "Enabling sparse virtual disk for $Distribution..."
-    wsl --shutdown
-    wsl --manage $Distribution --set-sparse true
-    if ($LASTEXITCODE -ne 0) {
-        Write-Status "Could not enable the sparse virtual disk (exit code $LASTEXITCODE). Later: wsl --shutdown; wsl --manage $Distribution --set-sparse true" -Color "Yellow"
+        Write-Status "Could not make $Distribution the default (exit code $LASTEXITCODE)" -Color "Yellow"
     }
 }
 

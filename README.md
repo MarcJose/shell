@@ -56,7 +56,7 @@ Switches to leave out steps: `-SkipBloatwareRemoval`, `-SkipPackageManagers`, `-
 
 #### 2. As User (after the restart)
 
-Installs PowerShell 7 for the user (MSIX), adds post-quantum `KexAlgorithms` to `~/.ssh/config`, applies the Windows preferences, writes `~/.wslconfig` and installs Ubuntu in WSL.
+Installs PowerShell 7 for the user (MSIX), adds post-quantum `KexAlgorithms` to `~/.ssh/config`, applies the Windows preferences, writes `~/.wslconfig` and installs Ubuntu in WSL as the default distribution.
 
 Windows preferences:
 
