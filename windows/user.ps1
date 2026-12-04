@@ -53,6 +53,36 @@ networkingMode=mirrored
 "@ | Tee-Object -FilePath "$env:USERPROFILE\.wslconfig"
 }
 
+function Install-UserWingetPackages {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Write-Status "WinGet not found. Run install.ps1 as administrator first." -Color "Red"
+        return
+    }
+
+    # MSIX packages, installed for the current user only
+    $userPackages = @(
+        'Microsoft.PowerShell'
+    )
+
+    $failed = @()
+    foreach ($id in $userPackages) {
+        Write-Status "Installing $id..."
+        winget install --exact --id $id --scope user --silent `
+            --accept-source-agreements --accept-package-agreements --disable-interactivity
+
+        # 0x8A15002B: no newer version available, 0x8A150061: already installed
+        if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 0x8A15002B -and $LASTEXITCODE -ne 0x8A150061) {
+            $failed += '{0} (0x{1:X8})' -f $id, $LASTEXITCODE
+        }
+    }
+
+    if ($failed.Count -gt 0) {
+        Write-Status "Failed to install: $($failed -join ', ')" -Color "Red"
+    } else {
+        Write-Status "User packages installed successfully" -Color "Green"
+    }
+}
+
 function Set-SSHConfig {
     $sshDir = Join-Path $env:USERPROFILE '.ssh'
     $sshConfig = Join-Path $sshDir 'config'
@@ -105,6 +135,7 @@ function Start-UserSetup {
     Write-Status "Starting user setup..." -Color "Yellow"
 
     try {
+        Install-UserWingetPackages
         Set-SSHConfig
 
         if (-not $SkipWSL) {

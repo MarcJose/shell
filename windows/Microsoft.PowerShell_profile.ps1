@@ -79,14 +79,20 @@ function Prompt {
     $principal = [Security.Principal.WindowsPrincipal] $identity
     $adminRole = [Security.Principal.WindowsBuiltInRole]::Administrator
 
+    # Character codes instead of literal symbols: Windows PowerShell 5.1 reads a
+    # UTF-8 file without BOM as Windows-1252, and the bytes of the check mark
+    # contain a closing quote there, which breaks parsing of the whole file.
     $ESC = [char]27
+    $CHECK = [char]0x2714   # heavy check mark
+    $CROSS = [char]0x2717   # ballot x
+    $ARROW = [char]0x27A4   # arrowhead
     $promptString = ""
 
     # Add last command status
     $promptString += if ($lastCommandSucceeded) {
-        "[$ESC[32m✔$ESC[0m]"
+        "[$ESC[32m$CHECK$ESC[0m]"
     } else {
-        "[$ESC[31m✗$ESC[0m]"
+        "[$ESC[31m$CROSS$ESC[0m]"
     }
 
     # Add current date and time
@@ -129,7 +135,7 @@ function Prompt {
     # Add PowerShell version
     #$promptString += "[$ESC[36mPS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)$ESC[0m]"
 
-    return "$promptString`n➤ "
+    return "$promptString`n$ARROW "
 }
 
 # Enhanced admin check function

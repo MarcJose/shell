@@ -209,6 +209,8 @@ function Install-WingetPackages {
     Write-Status "Installing Winget packages..." -Color "Yellow"
 
     # Installed for all users. Git.Git already ships Git LFS.
+    # Microsoft.PowerShell is MSIX only; user.ps1 installs it per user, because
+    # provisioning an MSIX for all users is often blocked by policy (access denied).
     $machinePackages = @(
         '7zip.7zip',
         'Adobe.Acrobat.Reader.64-bit',
@@ -222,7 +224,6 @@ function Install-WingetPackages {
         'junegunn.fzf',
         'KeePassXCTeam.KeePassXC',
         'Microsoft.OpenSSH.Preview',
-        'Microsoft.PowerShell',
         'Microsoft.PowerToys',
         'Microsoft.VisualStudioCode',
         'Notepad++.Notepad++',
