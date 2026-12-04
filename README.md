@@ -48,20 +48,20 @@ wget -O ~/.zshrc   "https://raw.githubusercontent.com/MarcJose/shell/main/wsl-ub
 Removes preinstalled apps and the inbox OpenSSH client, installs the winget packages (including a current OpenSSH) and npiperelay, prefers post-quantum TLS, enables WSL and deploys the PowerShell profile. Restart Windows afterwards.
 
 ```powershell
-Set-ExecutionPolicy Unrestricted -Force
-[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/install.ps1) } -CreateSymLink -Force -CreateLocalProfile"
+Set-ExecutionPolicy Unrestricted -Force;
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072;
+iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/install.ps1) } -CreateSymLink -Force -CreateLocalProfile";
 ```
 
 Switches to leave out steps: `-SkipBloatwareRemoval`, `-SkipPackageManagers`, `-SkipPackages`, `-SkipWSL`.
 
 #### 2. As User (after the restart)
 
-Writes `~/.wslconfig` and installs Ubuntu in WSL.
+Adds post-quantum `KexAlgorithms` to `~/.ssh/config`, writes `~/.wslconfig` and installs Ubuntu in WSL.
 
 ```powershell
-Set-ExecutionPolicy -Scope CurrentUser Bypass -Force
-iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/user.ps1) }"
+Set-ExecutionPolicy -Scope CurrentUser Bypass -Force;
+iex "& { $(irm https://raw.githubusercontent.com/MarcJose/shell/main/windows/user.ps1) }";
 ```
 
 If you want to enable certain services in WSL on boot you can execute this as administrator:
