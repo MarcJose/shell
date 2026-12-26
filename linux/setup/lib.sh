@@ -112,7 +112,7 @@ apt_get() {
 # Der Schluessel landet unter /etc/apt/keyrings/<name>.asc (ASCII oder binaer,
 # beides versteht apt).
 apt_repo() {
-    local name="$1" key_url="$2" uris="$3" suites="$4" components="${5:-main}" arch="${6:-$(dpkg --print-architecture)}"
+    local name="$1" key_url="$2" uris="$3" suites="$4" components="${5-main}" arch="${6:-$(dpkg --print-architecture)}"
     local keyring="/etc/apt/keyrings/${name}.asc" tmp
     tmp="$(mktemp)"
     curl -fsSL --retry 3 "${key_url}" -o "${tmp}" || { rm -f "${tmp}"; die "Schluessel fuer ${name} nicht ladbar: ${key_url}"; }

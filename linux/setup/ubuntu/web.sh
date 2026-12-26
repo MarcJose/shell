@@ -62,7 +62,10 @@ sudo nginx -t -q || die 'nginx-Konfiguration ungueltig (siehe oben).'
 if have_systemd; then
     sudo systemctl enable --now nginx.service mariadb.service "php${php_version}-fpm.service" >/dev/null
     [[ "${php_changed}" == true ]] && sudo systemctl restart "php${php_version}-fpm.service"
-    [[ "${nginx_changed}" == true ]] && sudo systemctl reload nginx.service
+    # restart statt reload: Nach der Installation lauscht nginx mit der Seite von
+    # Ubuntu auf 0.0.0.0:80. Ein reload kann 127.0.0.1:80 daneben nicht binden,
+    # scheitert still und laesst den Port im ganzen Netz offen.
+    [[ "${nginx_changed}" == true ]] && sudo systemctl restart nginx.service
 else
     warn 'nginx, MariaDB und PHP-FPM starten erst, wenn systemd laeuft (WSL neu starten).'
 fi

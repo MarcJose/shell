@@ -19,7 +19,8 @@ if [[ -z "${nvm_tag}" ]]; then
 else
     if [[ ! -s "${NVM_DIR}/nvm.sh" ]] || [[ "$(cd "${NVM_DIR}" && git describe --tags 2>/dev/null)" != "${nvm_tag}" ]]; then
         # Festes Release-Tag statt master; PROFILE=/dev/null haelt den Installer
-        # von den Shell-Dateien fern.
+        # von den Shell-Dateien fern. Ein gesetztes NVM_DIR muss es schon geben.
+        mkdir -p "${NVM_DIR}"
         curl -fsSL --retry 3 "https://raw.githubusercontent.com/nvm-sh/nvm/${nvm_tag}/install.sh" \
             | PROFILE=/dev/null NVM_DIR="${NVM_DIR}" bash >/dev/null
         info "nvm ${nvm_tag}"
