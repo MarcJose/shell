@@ -122,6 +122,12 @@ for module in "${MODULES[@]}"; do
     . "${SETUP_DIR}/ubuntu/${module}.sh"
 done
 
+# Last, as it replaces the files of the setup.
+if selected user; then
+    log 'Signed release'
+    use_release
+fi
+
 log 'Done.'
 if (( ${#WARNINGS[@]} > 0 )); then
     printf '\nNotes from this run:\n'

@@ -4,6 +4,14 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- `linux/setup/ubuntu.sh` switches a fresh clone to the newest signed release. Before, machines set up
+  with it never updated themselves. Turn it on for those with `linux/install.sh --release`.
+- `linux/install.sh --release` names missing programs before it changes anything. Without GnuPG, it
+  stopped halfway without a message.
+- The documentation says which programs you need beforehand, and how to install them.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

@@ -9,6 +9,14 @@
 
 ## Linux and WSL
 
+You need Git to clone the repository, GnuPG to check the signatures of the releases, and zsh.
+`install.sh` installs no programs:
+
+```sh
+sudo apt install git gnupg zsh               # Ubuntu
+sudo pacman -S --needed git gnupg zsh        # Arch Linux
+```
+
 ```sh
 git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
 ~/.local/share/dotfiles/linux/install.sh --release
@@ -22,16 +30,18 @@ With `--release`, it also switches the clone to the newest signed release, and p
 fingerprint of the signing key first. Without it, the clone stays on its branch and gets no
 automatic updates.
 
-It needs `zsh`, `git` and `gpg`. These are used if they are installed: `fzf`, `fd`, `bat`, `zoxide`,
+These are used if they are installed: `fzf`, `fd`, `bat`, `zoxide`,
 `zsh-autosuggestions`, `zsh-syntax-highlighting`, `zsh-history-substring-search`, `trash-cli`,
 `cowsay`, `pkgfile` on Arch and `command-not-found` on Ubuntu.
 
 ## A whole Ubuntu machine
 
 `linux/setup/ubuntu.sh` turns a fresh Ubuntu 26.04, native or in WSL, into a development machine. It
-also links the shell files. Run it as your normal user; it calls `sudo` where needed:
+also links the shell files. Run it as your normal user; it calls `sudo` where needed. You need
+only Git beforehand, the setup installs the rest:
 
 ```sh
+sudo apt install git
 git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
 ~/.local/share/dotfiles/linux/setup/ubuntu.sh
 ```
@@ -60,6 +70,9 @@ reported and skipped. Downloads outside of apt are checked: the AWS CLI by its s
 Deno and Bun by the checksums of their releases, and the unsigned IBM package by the checksum in its
 index. The Session Manager plugin of AWS has none of these, and is only downloaded over HTTPS.
 
+At the end, a fresh clone switches to the newest signed release, so that it updates itself. The setup asks
+first. A clone on another branch, with changes or with commits of its own stays as it is.
+
 The setup leaves existing personal files alone, such as `~/.ssh/config` and those of Git, GnuPG, vim,
 AWS and npm. On machines from the old `wsl-ubuntu/setup.sh`, it unlocks `/etc/resolv.conf`, and
 replaces the old package sources, their keys, the link of the Docker socket and the sudoers file
@@ -85,12 +98,15 @@ sparseVhd=true
 
 ### Only the profile
 
-`windows\install.ps1 -Release` needs no admin rights. It writes a loader of two lines into the
+You need Git and GnuPG, see the [README](../README.md#install). `windows\install.ps1 -Release` needs no
+admin rights. It writes a loader of two lines into the
 profiles of PowerShell 7 and Windows PowerShell 5.1, which loads `windows\profile.ps1` from the
 clone. Existing profiles go to `%LOCALAPPDATA%\dotfiles\backup\`. It also adds the shared Git
 settings to your global configuration through `include.path`.
 
 ### A whole Windows machine
+
+You need only Git beforehand, which the first step installs. GnuPG and the rest come with the setup.
 
 1. In a **normal** PowerShell window, so that the clone belongs to your user. Git refuses clones
    from an elevated window with "dubious ownership":

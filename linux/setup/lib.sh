@@ -32,6 +32,21 @@ have() { command -v "$1" >/dev/null 2>&1; }
 # Does systemd run as PID 1? (On WSL only after systemd=true and a restart.)
 have_systemd() { [[ -d /run/systemd/system ]]; }
 
+# Switch a fresh clone to the newest signed release; only then it gets updates. A clone that
+# somebody works in stays as it is: another branch, changes, or commits of its own.
+use_release() {
+    local -a git=(git -C "${DOTFILES_DIR}")
+    [[ "$("${git[@]}" symbolic-ref -q --short HEAD)" == main ]] || return 0
+    [[ -z "$("${git[@]}" status --porcelain)" ]] || return 0
+    "${git[@]}" merge-base --is-ancestor HEAD refs/remotes/origin/main 2>/dev/null || return 0
+    if ! confirm 'Switch to the newest signed release, which updates itself?' y; then
+        info 'No automatic updates. Turn them on with: linux/install.sh --release'
+        return 0
+    fi
+    "${DOTFILES_DIR}/linux/install.sh" --release \
+        || warn 'Not switched to a signed release, no automatic updates. Try again with: linux/install.sh --release'
+}
+
 # Files ------------------------------------------------------------------------
 # Write a file (from stdin) only if its content changes. The user writes targets below
 # $HOME, root writes everything else (through sudo). FILE_CHANGED then tells the
