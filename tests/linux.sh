@@ -7,13 +7,13 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
-# Start again without the environment of the caller: XDG_*, GNUPGHOME or an alias could otherwise
-# lead to the real files and keys.
+# Start again without the environment of the caller and the Git configuration of the system:
+# XDG_*, GNUPGHOME or a rewritten URL could otherwise lead to the real files, keys and repositories.
 if [[ -z "${DOTFILES_TEST_DIR:-}" ]]; then
     work="$(mktemp -d)"
     trap 'rm -rf -- "${work}"' EXIT
     mkdir "${work}/home"
-    env -i PATH="${PATH}" TERM=xterm-256color LANG=C.UTF-8 HOME="${work}/home" SHELL=/bin/zsh \
+    env -i PATH="${PATH}" GIT_CONFIG_NOSYSTEM=1 TERM=xterm-256color LANG=C.UTF-8 HOME="${work}/home" SHELL=/bin/zsh \
         DOTFILES_TEST_DIR="${work}" bash "${BASH_SOURCE[0]}"
     exit
 fi
@@ -26,7 +26,13 @@ fail() { printf 'FAIL  %s\n' "$1"; failures=$((failures + 1)); }
 check() {
     local what="$1"
     shift
-    if "$@" > /dev/null 2>&1; then ok "${what}"; else fail "${what}"; fi
+    if "$@" > /dev/null 2>&1; then
+        ok "${what}"
+    else
+        fail "${what}"
+        # What the last terminal and the log of the switch said.
+        tail -n 5 "${work}/terminal.out" "${HOME}/.local/state/dotfiles/migrate.log" 2> /dev/null | sed 's/^/      /' || true
+    fi
 }
 not() { ! "$@"; }
 
@@ -53,7 +59,8 @@ git config --global url."${work}/origin".insteadOf https://github.com/MarcJose/s
 source="${work}/source"
 git init -q "${source}"
 (cd "${root}" && git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf -) | tar -C "${source}" -xf -
-gpg --armor --export "${key}" > "${source}/keys/dotfiles-signing-key.asc"
+# The foreign key comes along but is not allowed, so that only the list can refuse it.
+gpg --armor --export "${key}" "${foreign}" > "${source}/keys/dotfiles-signing-key.asc"
 printf '%s\n' "${key}" > "${source}/keys/allowed-fingerprints"
 git -C "${source}" add -A
 git -C "${source}" commit -qm 'first'
@@ -110,7 +117,7 @@ drop_tag v0.3.0
 release v0.3.0 "${foreign}"
 publish
 update
-check 'a release signed by another key is refused' refused 'invalid or missing'
+check 'a release signed by another key is refused' refused 'unknown key'
 drop_tag v0.3.0
 
 # Signed for a single second.
@@ -148,12 +155,23 @@ for os in archlinux ubuntu wsl-ubuntu; do
     check "${os}/.zshrc leads to migrate.zsh" cmp "${root}/${os}/.zshrc" "${root}/linux/migrate.zsh"
 done
 
-# Opens a terminal, prints a line from it and closes it.
+# Opens a terminal, types a command that prints a line, waits for the line and closes the terminal.
+# A slow computer only takes longer: whatever runs before the prompt is not cut off.
 terminal() {
-    # The command is typed into the shell in the terminal, which expands it.
-    # shellcheck disable=SC2016
-    { sleep "${1:-4}"; echo 'echo "RESULT local=$TEST_LOCAL old=$TEST_OLD_PROFILE"'; sleep 1; echo exit; } \
-        | timeout 60 script -qec 'zsh -i' /dev/null > "${work}/terminal.out" 2>&1 || true
+    : > "${work}/terminal.out"
+    # Reading the output while it is written is the point.
+    # shellcheck disable=SC2094
+    {
+        # The shell in the terminal expands it.
+        # shellcheck disable=SC2016
+        echo 'echo "RESULT local=$TEST_LOCAL old=$TEST_OLD_PROFILE"'
+        for _ in {1..300}; do
+            # The typed command shows up as well, with the $ in it.
+            grep -q 'RESULT local=[^$]' "${work}/terminal.out" && break
+            sleep 0.2
+        done
+        echo exit
+    } | timeout 90 script -qefc 'zsh -i' /dev/null > "${work}/terminal.out" 2>&1 || true
 }
 bridge() { cp "${root}/linux/migrate.zsh" "${HOME}/.zshrc"; }
 usable() { grep -q 'RESULT local=1' "${work}/terminal.out"; }

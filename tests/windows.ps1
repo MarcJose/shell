@@ -79,7 +79,8 @@ if ($Install) {
             New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $root $file) -Destination $target
         }
-        & $gpg --armor --yes --output (Join-Path $source 'keys\dotfiles-signing-key.asc') --export $key
+        # The foreign key comes along but is not allowed, so that only the list can refuse it.
+        & $gpg --armor --yes --output (Join-Path $source 'keys\dotfiles-signing-key.asc') --export $key $foreign
         Set-Content -LiteralPath (Join-Path $source 'keys\allowed-fingerprints') -Value $key -Encoding Ascii
         Invoke-TestGit init --quiet
         Invoke-TestGit add --all
@@ -96,7 +97,7 @@ if ($Install) {
         Invoke-TestGit commit --quiet --allow-empty -m second
         Invoke-TestGit tag -s -u $foreign -m v0.2.0 v0.2.0
         $output = Invoke-Update Now
-        Assert-That 'a release signed by another key is refused' (($output -match 'invalid or missing') -and (Test-Release v0.1.0)) $output
+        Assert-That 'a release signed by another key is refused' (($output -match 'unknown key') -and (Test-Release v0.1.0)) $output
         Invoke-TestGit tag --force -s -u $key -m v0.2.0 v0.2.0
         $output = Invoke-Update Now
         Assert-That 'a new signed release is installed' (($output -match 'Updated:') -and (Test-Release v0.2.0)) $output
