@@ -1,256 +1,107 @@
-# Geheimnisse und Code-Schwachstellen, auf dem eigenen Cluster gescannt.
-#
-# Drei Werkzeuge, die sich absichtlich überschneiden: gitleaks liest die
-# Git-Historie mit Regeln, TruffleHog prüft Fundstellen gegen den Anbieter
-# nach, Semgrep liest den Quelltext statt der Historie. Dieselbe Aufteilung
-# wie in scripts/scan.sh im Cluster-Repo.
-#
-# Seit 10.12.2026 auf GitHubs Runnern: Öffentliche Repositories laufen nicht
-# mehr auf dem eigenen Cluster. Ein Self-hosted-Runner in einem öffentlichen
-# Repository ist ein Weg in den Cluster, sobald ein Workflow ohne die
-# Fork-Sperre unten dazukommt. Die drei Randbedingungen unten
-# stammen von dort und gelten hier nicht mehr; der Job-Container und die
-# Binaries statt Actions bleiben trotzdem, damit die Datei den privaten
-# Repositories gleicht.
-#
-# Drei Randbedingungen kamen vom Runner, nicht von den Werkzeugen:
-#
-#   1. ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER=true — jeder Job MUSS ein
-#      container: haben, sonst schlägt er fehl, bevor ein Step läuft.
-#   2. containerMode ist kubernetes, es gibt keinen Docker-Daemon. Actions,
-#      die intern `docker run` aufrufen, funktionieren hier nicht — daher
-#      werden alle Werkzeuge als Binary geladen statt als Action eingebunden.
-#   3. Das Job-Image darf kein Alpine sein. JS-Actions wie actions/checkout
-#      laufen mit dem Node, das der Runner aus seinen externals in den
-#      Job-Container mountet, und das ist gegen glibc gelinkt; unter musl
-#      startet es nicht.
 name: Security
 
 on:
+  # Other branches are checked through their pull requests, which would otherwise run every
+  # job twice.
   push:
     branches: [main]
   pull_request:
+  # New advisories concern code that has not changed, so the checks also run weekly.
   schedule:
-    # Sonntagmorgens, versetzt zum Cluster-Scan.
-    - cron: "23 5 * * 0"
+    - cron: "17 5 * * 1"
   workflow_dispatch:
+  workflow_call:
 
-# Die run:-Blöcke laufen mit bash, nicht mit der Vorgabe.
-#
-# Ohne das führt der Runner sie im Job-Container mit `sh -e` aus, und auf
-# Ubuntu ist /bin/sh dash. Dash kennt kein `pipefail`, also stirbt jeder Step
-# an seiner ersten Zeile:
-#
-#   /__w/_temp/….sh: 1: set: Illegal option -o pipefail
-#
-# Gemessen am 10.09.2026 in MarcJose/cora, Job trufflehog. bash liegt in
-# ubuntu:24.04 bereits vor, es muss nur ausgewählt werden.
-defaults:
-  run:
-    shell: bash
+permissions: {}
 
-# Der Runner führt Workflow-Code auf dem eigenen Node aus. Das Token bekommt
-# nur, was zum Lesen des Repositories nötig ist.
-permissions:
-  contents: read
-
-# Zehn Scale-Sets teilen sich ein Node-Budget (ResourceQuota in
-# manifests/arc/). Ein überholter Lauf blockiert davon nichts mehr.
 concurrency:
-  group: security-${{ github.ref }}
+  group: ${{ github.workflow }}-security-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # renovate: datasource=github-releases depName=gitleaks/gitleaks
-  GITLEAKS_VERSION: 8.30.1
-  # renovate: datasource=github-releases depName=trufflesecurity/trufflehog
-  TRUFFLEHOG_VERSION: 3.97.4
-  # renovate: datasource=pypi depName=semgrep
-  SEMGREP_VERSION: 1.176.0
-
+# The image is pinned, since its keyring decides which packages pacman trusts. Its packages
+# are updated on every run all the same.
 jobs:
-  gitleaks:
-    # Kein fremder Fork auf dem eigenen Node.
-    #
-    # Ohne diese Bedingung führt ein Pull Request aus einem beliebigen Fork
-    # Workflow-Code auf dem Cluster aus — bei den öffentlichen Repositories
-    # (shell, mirage) ist das ein offener Weg hinein, und GitHub rät von
-    # Self-hosted-Runnern an öffentlichen Repositories genau deshalb ab.
-    # Der Vergleich lässt nur Branches aus diesem Repository selbst zu;
-    # Fork-PRs überspringen den Job sichtbar, statt ihn stillschweigend
-    # auszuführen. Steht bewusst auch in den privaten Repositories, damit die
-    # Datei überall dieselbe ist.
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+  # Secrets anywhere in the history, found by two scanners with different rules.
+  secrets:
     runs-on: ubuntu-latest
-    container:
-      # Gepinnt auf den Digest: ein Tag laesst sich umhaengen, ein Digest
-      # nicht. Gebaut im Repository MarcJose/ci-base; der Build schreibt die
-      # Zeile ins Job-Summary.
-      #
-      # Das Tag davor ist trotzdem noetig, gezogen wird es nie. Es sagt
-      # Renovate, welchem Tag der Digest folgt. Ohne Tag fragt Renovate
-      # `latest` ab, das dieses Paket nicht hat ("Could not determine new
-      # digest", 14.09.2026) - der Digest waere nie mehr angehoben worden.
-      #
-      # Das Image bringt ca-certificates, curl, git, unzip, jq, python3 und
-      # python3-venv mit. Bis zum 12.09.2026 stand hier ein nacktes
-      # ubuntu-Image und jeder Job installierte sie selbst - gemessen 48 von
-      # 103 Sekunden Laufzeit, je Job.
-      #
-      # Die Repositories standen dabei auf unterschiedlichen Ubuntu-Fassungen
-      # (dieses auf 26.04, die neun anderen auf 24.04). Das gemeinsame Image
-      # vereinheitlicht sie auf 26.04. Vorher geprueft, weil es genau einen
-      # heiklen Punkt gab: semgrep wird per pip in eine venv installiert, und
-      # ohne passendes Wheel haette pip aus dem Quelltext bauen muessen. In
-      # ubuntu:26.04 laeuft Python 3.14.4, und semgrep 1.176.0 installiert
-      # dort sauber - gemessen am 12.09.2026 in einem Container.
-      image: ghcr.io/marcjose/ci-base:26.04@sha256:de281adafaaffbce0e3e0c61e4ff50844d7a887316b4a517e22c98fedba8c08a
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      # Auf den Commit gepinnt, nicht auf das bewegliche Tag: Ein Tag lässt
-      # sich umhängen, ein SHA nicht. Renovate hebt beides gemeinsam an.
+      - run: pacman -Syu --noconfirm --needed git gitleaks
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Der ganze Punkt an gitleaks: Ein Credential, das committet und
-          # später wieder entfernt wurde, bleibt in der Historie erreichbar.
-          # Ein flacher Klon sähe genau das nicht.
           fetch-depth: 0
+          persist-credentials: false
+      # The checkout belongs to another user than the container's root.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: gitleaks git --no-banner --redact --verbose --exit-code 1 .
 
-      - name: gitleaks
-        run: |
-          set -euo pipefail
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | tar -xz -C /usr/local/bin gitleaks
-          # actions/checkout legt das Arbeitsverzeichnis unter anderer UID an,
-          # als der Container läuft; ohne das verweigert git den Zugriff.
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          # Liegt eine .gitleaks.toml im Repository, nimmt gitleaks sie von
-          # selbst — die Ausnahmen bleiben also beim Repository, nicht hier.
-          gitleaks git . --redact --verbose
-
+  # TruffleHog is not packaged by Arch, so its own image runs it, pinned like the actions.
+  # Update the version and the digest together.
   trufflehog:
-    # Kein fremder Fork auf dem eigenen Node.
-    #
-    # Ohne diese Bedingung führt ein Pull Request aus einem beliebigen Fork
-    # Workflow-Code auf dem Cluster aus — bei den öffentlichen Repositories
-    # (shell, mirage) ist das ein offener Weg hinein, und GitHub rät von
-    # Self-hosted-Runnern an öffentlichen Repositories genau deshalb ab.
-    # Der Vergleich lässt nur Branches aus diesem Repository selbst zu;
-    # Fork-PRs überspringen den Job sichtbar, statt ihn stillschweigend
-    # auszuführen. Steht bewusst auch in den privaten Repositories, damit die
-    # Datei überall dieselbe ist.
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    container:
-      # Gepinnt auf den Digest: ein Tag laesst sich umhaengen, ein Digest
-      # nicht. Gebaut im Repository MarcJose/ci-base; der Build schreibt die
-      # Zeile ins Job-Summary.
-      #
-      # Das Tag davor ist trotzdem noetig, gezogen wird es nie. Es sagt
-      # Renovate, welchem Tag der Digest folgt. Ohne Tag fragt Renovate
-      # `latest` ab, das dieses Paket nicht hat ("Could not determine new
-      # digest", 14.09.2026) - der Digest waere nie mehr angehoben worden.
-      #
-      # Das Image bringt ca-certificates, curl, git, unzip, jq, python3 und
-      # python3-venv mit. Bis zum 12.09.2026 stand hier ein nacktes
-      # ubuntu-Image und jeder Job installierte sie selbst - gemessen 48 von
-      # 103 Sekunden Laufzeit, je Job.
-      #
-      # Die Repositories standen dabei auf unterschiedlichen Ubuntu-Fassungen
-      # (dieses auf 26.04, die neun anderen auf 24.04). Das gemeinsame Image
-      # vereinheitlicht sie auf 26.04. Vorher geprueft, weil es genau einen
-      # heiklen Punkt gab: semgrep wird per pip in eine venv installiert, und
-      # ohne passendes Wheel haette pip aus dem Quelltext bauen muessen. In
-      # ubuntu:26.04 laeuft Python 3.14.4, und semgrep 1.176.0 installiert
-      # dort sauber - gemessen am 12.09.2026 in einem Container.
-      image: ghcr.io/marcjose/ci-base:26.04@sha256:de281adafaaffbce0e3e0c61e4ff50844d7a887316b4a517e22c98fedba8c08a
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      # Auf den Commit gepinnt, nicht auf das bewegliche Tag: Ein Tag lässt
-      # sich umhängen, ein SHA nicht. Renovate hebt beides gemeinsam an.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
+      - run: >-
+          docker run --rm -v "$PWD:/repository:ro"
+          ghcr.io/trufflesecurity/trufflehog:3.100.2@sha256:95a65156437eb1a8c5504806f2cea2052a2d0ca08d105a44eae22017fe979332
+          git file:///repository --results=verified,unknown --fail --no-update --github-actions
 
-      - name: TruffleHog
-        run: |
-          set -euo pipefail
-          curl -sSfL "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz" \
-            | tar -xz -C /usr/local/bin trufflehog
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          # --results=verified heißt: TruffleHog fragt beim jeweiligen Anbieter
-          # nach, ob das gefundene Credential noch gültig ist.
-          #
-          # Im Cluster-Repo ist genau das per --verify bewusst abschaltbar
-          # gehalten, weil es Kandidaten nach außen gibt. Hier läuft es
-          # trotzdem an, und zwar mit Absicht: Ohne die Nachprüfung bleibt von
-          # TruffleHog wenig übrig, was gitleaks nicht schon abdeckt, und die
-          # Offenlegung geht an den Anbieter des Credentials selbst — also
-          # dorthin, wo es ohnehin gilt. Wer das nicht will, hängt
-          # --no-verification an; dann meldet der Lauf ungeprüfte Kandidaten.
-          trufflehog git "file://$GITHUB_WORKSPACE" \
-            --results=verified \
-            --no-update \
-            --fail
-
-  semgrep:
-    # Kein fremder Fork auf dem eigenen Node.
-    #
-    # Ohne diese Bedingung führt ein Pull Request aus einem beliebigen Fork
-    # Workflow-Code auf dem Cluster aus — bei den öffentlichen Repositories
-    # (shell, mirage) ist das ein offener Weg hinein, und GitHub rät von
-    # Self-hosted-Runnern an öffentlichen Repositories genau deshalb ab.
-    # Der Vergleich lässt nur Branches aus diesem Repository selbst zu;
-    # Fork-PRs überspringen den Job sichtbar, statt ihn stillschweigend
-    # auszuführen. Steht bewusst auch in den privaten Repositories, damit die
-    # Datei überall dieselbe ist.
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+  # The workflows: mistakes, and the shell scripts.
+  # The job names "secrets", "trufflehog", "actionlint" and "zizmor" are required status checks
+  # in the ruleset of main.
+  actionlint:
     runs-on: ubuntu-latest
-    container:
-      # Gepinnt auf den Digest: ein Tag laesst sich umhaengen, ein Digest
-      # nicht. Gebaut im Repository MarcJose/ci-base; der Build schreibt die
-      # Zeile ins Job-Summary.
-      #
-      # Das Tag davor ist trotzdem noetig, gezogen wird es nie. Es sagt
-      # Renovate, welchem Tag der Digest folgt. Ohne Tag fragt Renovate
-      # `latest` ab, das dieses Paket nicht hat ("Could not determine new
-      # digest", 14.09.2026) - der Digest waere nie mehr angehoben worden.
-      #
-      # Das Image bringt ca-certificates, curl, git, unzip, jq, python3 und
-      # python3-venv mit. Bis zum 12.09.2026 stand hier ein nacktes
-      # ubuntu-Image und jeder Job installierte sie selbst - gemessen 48 von
-      # 103 Sekunden Laufzeit, je Job.
-      #
-      # Die Repositories standen dabei auf unterschiedlichen Ubuntu-Fassungen
-      # (dieses auf 26.04, die neun anderen auf 24.04). Das gemeinsame Image
-      # vereinheitlicht sie auf 26.04. Vorher geprueft, weil es genau einen
-      # heiklen Punkt gab: semgrep wird per pip in eine venv installiert, und
-      # ohne passendes Wheel haette pip aus dem Quelltext bauen muessen. In
-      # ubuntu:26.04 laeuft Python 3.14.4, und semgrep 1.176.0 installiert
-      # dort sauber - gemessen am 12.09.2026 in einem Container.
-      image: ghcr.io/marcjose/ci-base:26.04@sha256:de281adafaaffbce0e3e0c61e4ff50844d7a887316b4a517e22c98fedba8c08a
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      # Auf den Commit gepinnt, nicht auf das bewegliche Tag: Ein Tag lässt
-      # sich umhängen, ein SHA nicht. Renovate hebt beides gemeinsam an.
+      - run: pacman -Syu --noconfirm --needed git actionlint shellcheck
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: actionlint .github/workflows/*.yml
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # The zsh files are left out, as ShellCheck does not know zsh.
+      - run: git ls-files -z '*.sh' linux/profile | xargs -0 shellcheck -x --severity=warning
 
-      - name: Semgrep
-        run: |
-          set -euo pipefail
-          # Ubuntu 24.04 ist PEP-668-verwaltet, ein globales pip install wird
-          # abgewiesen. Ein venv ist der vorgesehene Weg, nicht
-          # --break-system-packages.
-          python3 -m venv /opt/semgrep
-          /opt/semgrep/bin/pip install --quiet "semgrep==${SEMGREP_VERSION}"
-          # Feste Regelsätze statt --config=auto: auto entscheidet auf der
-          # Gegenseite, was geprüft wird, und das ändert sich ohne Commit hier.
-          # --metrics=off, weil Registry-Regeln sonst Telemetrie senden.
-          /opt/semgrep/bin/semgrep scan \
-            --config=p/security-audit \
-            --config=p/secrets \
-            --metrics=off \
-            --error
+  # Openings for attacks on the CI in the workflows.
+  zizmor:
+    runs-on: ubuntu-latest
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - run: pacman -Syu --noconfirm --needed zizmor
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # With a token, zizmor also checks that pinned commits belong to their actions.
+      - run: zizmor --format github .github
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Insecure patterns in the scripts. Fixed rule sets instead of "auto", which picks the rules on
+  # the server and sends metrics.
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: >-
+          pipx run --spec "semgrep==1.176.0" semgrep scan
+          --config=p/security-audit --config=p/secrets --metrics=off --error
