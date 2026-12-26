@@ -4,6 +4,8 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
 ### Fixed
 
 - `linux/setup/ubuntu.sh` switches a fresh clone to the newest signed release. Before, machines set up
