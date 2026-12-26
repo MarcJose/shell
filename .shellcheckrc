@@ -1,0 +1,5 @@
+# For all shell files of the repository.
+source-path=SCRIPTDIR
+# Aliases contain awk programs with $1, $2 and so on, which shellcheck takes for
+# positional parameters of the alias.
+disable=SC2142

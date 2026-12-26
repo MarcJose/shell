@@ -1,0 +1,86 @@
+""" Fancy Vim Configuration
+
+" =============================================================================
+" === GENERAL SETTINGS ===
+" =============================================================================
+set nocompatible               " Use Vim settings, rather than Vi settings
+filetype plugin indent on      " Enable file type detection and do language-dependent indenting
+syntax enable                  " Enable syntax highlighting
+set encoding=utf-8             " Set encoding to UTF-8
+set fileencoding=utf-8         " Set file encoding to UTF-8
+set termencoding=utf-8         " Set terminal encoding to UTF-8
+set backspace=indent,eol,start " Allow backspacing over everything in insert mode
+set history=1000               " Keep 1000 lines of command line history
+set ruler                      " Show the cursor position all the time
+set showcmd                    " Display incomplete commands
+set incsearch                  " Do incremental searching
+set hlsearch                   " Highlight search results
+set ignorecase                 " Ignore case when searching
+set smartcase                  " Override ignorecase if search contains uppercase
+set autoread                   " Auto-reload files changed outside of Vim
+set hidden                     " Allow buffers to be hidden without saving
+set laststatus=2               " Always show statusline
+set number                     " Show line numbers
+" set relativenumber             " Show relative line numbers
+set scrolloff=8                " Keep 8 lines above/below cursor when scrolling
+set sidescrolloff=8            " Keep 8 columns left/right of cursor when scrolling horizontally
+set mouse=a                    " Enable mouse support
+set wildmenu                   " Enhanced command-line completion
+set wildmode=longest:full,full " Complete longest common string, then list alternatives
+set completeopt=menuone,popup,noselect " Better completion experience
+set updatetime=300             " Reduce updatetime for better UX
+set timeoutlen=500             " Reduce timeout for key combinations
+set shortmess+=c               " Don't pass messages to ins-completion-menu
+set signcolumn=yes             " Always show the signcolumn
+set cursorline                 " Highlight current line
+set nowrap                     " Don't wrap lines
+set diffopt+=vertical          " Use vertical splits for diffs
+set splitright                 " Open new vertical splits to the right
+set splitbelow                 " Open new horizontal splits below
+set noerrorbells               " No sounds on errors
+set visualbell                 " No visual flash on error
+set t_vb=                      " Disable visual bell terminal code
+set list                       " Show invisible characters
+set listchars=tab:>\ ,trail:·  " Show tabs and trailing spaces
+set background=dark            " Use dark background
+set shiftwidth=2               " Number of spaces to use for each step of (auto)indent
+set tabstop=2                  " Number of spaces that a <Tab> counts for
+set expandtab                  " Use spaces instead of tabs
+set showmode                   " Show current mode in command-line
+set showmatch                  " Show matching brackets when text indicator is over them
+set wildignore=*.docx,*.jpg,*.png,*.gif,*.pdf,*.pyc,*.exe,*.flv,*.img,*.xlsx " Ignore these file types in wildmenu
+
+" Backup, swap and undo files
+set nobackup                   " Don't create backup files
+set nowritebackup              " Don't write backup files
+set noswapfile                 " Don't use swap files
+set undofile                   " Persistent undo
+
+" Create directories if they don't exist
+set runtimepath^=$XDG_CONFIG_HOME/vim
+set runtimepath+=$XDG_DATA_HOME/vim
+set runtimepath+=$XDG_CONFIG_HOME/vim/after
+set packpath^=$XDG_DATA_HOME/vim,$XDG_CONFIG_HOME/vim
+set packpath+=$XDG_CONFIG_HOME/vim/after,$XDG_DATA_HOME/vim/after
+let g:netrw_home = $XDG_DATA_HOME."/vim"
+call mkdir($XDG_DATA_HOME."/vim/spell", 'p')
+set backupdir=$XDG_STATE_HOME/vim/backup | call mkdir(&backupdir, 'p')
+set directory=$XDG_STATE_HOME/vim/swap   | call mkdir(&directory, 'p')
+set undodir=$XDG_STATE_HOME/vim/undo     | call mkdir(&undodir,   'p')
+set viewdir=$XDG_STATE_HOME/vim/view     | call mkdir(&viewdir,   'p')
+
+" =============================================================================
+" === COLOR SCHEME CONFIGURATION ===
+" =============================================================================
+" Enable 24-bit color support if available
+if has('termguicolors')
+  set termguicolors
+endif
+
+if !has('nvim') | set viminfofile=$XDG_STATE_HOME/vim/viminfo | endif
+
+" Custom status line configuration
+set statusline=
+set statusline+=\ %F\ %M\ %Y\ %R
+set statusline+=%=
+set statusline+=\ ascii:\ %b\ hex:\ 0x%B\ row:\ %l\ col:\ %c\ percent:\ %p%%

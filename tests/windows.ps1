@@ -1,0 +1,120 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Checks the PowerShell scripts. Works in Windows PowerShell 5.1 and PowerShell 7.
+
+.DESCRIPTION
+    Syntax, plain ASCII and PSScriptAnalyzer, on every system with PowerShell. Needs the module
+    PSScriptAnalyzer.
+
+.PARAMETER Install
+    Also tests windows\update.ps1 and windows\install.ps1 with a signing key and a repository made
+    for the test, and loads the profile. This changes the profile and the Git configuration of the
+    current user, so it is meant for the CI or a test VM. Needs git and GnuPG.
+#>
+param([switch]$Install)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$failures = 0
+function Assert-That([string]$What, [bool]$Condition, [string]$Detail) {
+    if ($Condition) { Write-Host "ok    $What"; return }
+    Write-Host "FAIL  $What"
+    if ($Detail) { Write-Host "      $Detail" }
+    $script:failures++
+}
+
+$settings = Join-Path $root 'PSScriptAnalyzerSettings.psd1'
+$scripts = Get-ChildItem -Path (Join-Path $root 'windows'), (Join-Path $root 'tools'), $PSScriptRoot -Filter *.ps1
+foreach ($script in $scripts) {
+    $errors = $null
+    [void][Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$null, [ref]$errors)
+    $errors | ForEach-Object { Write-Host "$($script.Name):$($_.Extent.StartLineNumber) $($_.Message)" }
+    Assert-That "$($script.Name): syntax" (-not $errors)
+    # 5.1 reads files without BOM as ANSI.
+    Assert-That "$($script.Name): only ASCII" ([IO.File]::ReadAllText($script.FullName) -notmatch '[^\x00-\x7F]')
+    $findings = @(Invoke-ScriptAnalyzer -Path $script.FullName -Settings $settings)
+    $findings | ForEach-Object { Write-Host "$($script.Name):$($_.Line) $($_.RuleName): $($_.Message)" }
+    Assert-That "$($script.Name): PSScriptAnalyzer" ($findings.Count -eq 0)
+}
+
+if ($Install) {
+    # Git and gpg report progress on stderr, which 5.1 would turn into errors.
+    $ErrorActionPreference = 'Continue'
+    . (Join-Path $root 'windows\common.ps1')
+    $gpg = Get-GpgPath
+    if (-not $gpg) { throw 'The tests need GnuPG.' }
+
+    $work = Join-Path ([IO.Path]::GetTempPath()) ('dotfiles-test-' + [Guid]::NewGuid())
+    $source = Join-Path $work 'source'
+    $clone = Join-Path $work 'clone'
+    $savedGnupgHome = $env:GNUPGHOME
+    $env:GNUPGHOME = Join-Path $work 'gnupg'
+    New-Item -ItemType Directory -Path $env:GNUPGHOME, $source -Force | Out-Null
+
+    function Get-NewKey([string]$Name) {
+        $batch = Join-Path $work "$Name.txt"
+        Set-Content -LiteralPath $batch -Encoding Ascii -Value @(
+            '%no-protection', 'Key-Type: eddsa', 'Key-Curve: ed25519', 'Key-Usage: sign'
+            "Name-Real: $Name", "Name-Email: $Name@example.invalid", '%commit')
+        & $gpg --batch --quiet --generate-key $batch 2>&1 | Out-Null
+        (& $gpg --list-keys --with-colons "$Name@example.invalid" 2>$null | Select-String '^fpr:+([0-9A-F]+):' |
+            Select-Object -First 1).Matches[0].Groups[1].Value
+    }
+    function Invoke-TestGit { & git -C $source -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false -c "gpg.program=$($gpg -replace '\\', '/')" @args 2>&1 | Out-Null }
+    function Test-Release([string]$Tag) {
+        ((& git -C $clone describe --exact-match --tags HEAD 2>&1) -join '') -eq $Tag
+    }
+    # In a process of its own, as the script ends with exit.
+    function Invoke-Update([string]$Mode) {
+        $shell = (Get-Process -Id $PID).Path
+        (& $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $clone 'windows\update.ps1') "-$Mode" 2>&1) -join ' '
+    }
+
+    try {
+        $key = Get-NewKey good
+        $foreign = Get-NewKey foreign
+        foreach ($file in (& git -C $root ls-files --cached --others --exclude-standard)) {
+            $target = Join-Path $source $file
+            New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+            Copy-Item -LiteralPath (Join-Path $root $file) -Destination $target
+        }
+        # The foreign key comes along but is not allowed, so that only the list can refuse it.
+        & $gpg --armor --yes --output (Join-Path $source 'keys\dotfiles-signing-key.asc') --export $key $foreign
+        Set-Content -LiteralPath (Join-Path $source 'keys\allowed-fingerprints') -Value $key -Encoding Ascii
+        Invoke-TestGit init --quiet
+        Invoke-TestGit add --all
+        Invoke-TestGit commit --quiet -m first
+        Invoke-TestGit -c tag.gpgsign=false tag -a -m v0.1.0 v0.1.0
+        & git clone --quiet $source $clone 2>&1 | Out-Null
+
+        $output = Invoke-Update First
+        Assert-That 'an unsigned release is refused' (($output -match 'invalid or missing') -and -not (& git -C $clone status | Select-String 'detached')) $output
+        Invoke-TestGit tag --force -s -u $key -m v0.1.0 v0.1.0
+        $output = Invoke-Update First
+        Assert-That 'a signed release is installed' (($output -match 'Updated:') -and (Test-Release v0.1.0)) $output
+
+        Invoke-TestGit commit --quiet --allow-empty -m second
+        Invoke-TestGit tag -s -u $foreign -m v0.2.0 v0.2.0
+        $output = Invoke-Update Now
+        Assert-That 'a release signed by another key is refused' (($output -match 'unknown key') -and (Test-Release v0.1.0)) $output
+        Invoke-TestGit tag --force -s -u $key -m v0.2.0 v0.2.0
+        $output = Invoke-Update Now
+        Assert-That 'a new signed release is installed' (($output -match 'Updated:') -and (Test-Release v0.2.0)) $output
+
+        $profileFile = (Resolve-Path (Join-Path $clone 'windows\profile.ps1')).Path
+        foreach ($shell in 'powershell', 'pwsh') {
+            $command = '(Get-Command Edit-DotfilesProfile).ScriptBlock.File'
+            $output = @(& $shell -NoLogo -NonInteractive -ExecutionPolicy Bypass -Command $command 2>&1) -join '|'
+            # Anything more than the result would break scp and sftp to this machine.
+            Assert-That "${shell}: the profile loads and prints nothing else (got: $output)" ($output -eq $profileFile)
+        }
+    } finally {
+        & (Join-Path (Split-Path $gpg) 'gpgconf.exe') --kill all 2>&1 | Out-Null
+        $env:GNUPGHOME = $savedGnupgHome
+        Write-Host "The profile now loads $clone; run windows\install.ps1 to change that."
+    }
+}
+
+if ($failures -gt 0) { Write-Host "$failures of the checks failed."; exit 1 }
+Write-Host 'All checks passed.'

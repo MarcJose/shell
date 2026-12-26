@@ -1,0 +1,37 @@
+# SSH client configuration (created once by linux/setup; edit freely)
+# Based on https://www.ssh-audit.com/hardening_guides.html
+# Check with: ssh-audit -c   and   ssh -p 2222 anything@localhost
+
+# SSH over AWS Session Manager
+# Tunnel: ssh i-xxxxxx -L 5555:10.x.x.x:22 (5555 = local port, 22 = remote port)
+Host i-* mi-*
+  ProxyCommand sh -c "aws ssm start-session --target %h --document-name AWS-StartSSHSession --parameters 'portNumber=%p'"
+
+Host github.com
+  # Test with: ssh -T git@github.com
+  User                        git
+  IdentityFile                ~/.ssh/id_ecdsa_521
+
+Host gitlab.com
+  # Test with: ssh -T git@gitlab.com
+  User                        git
+  IdentityFile                ~/.ssh/id_ecdsa_521
+
+Host *
+  AddKeysToAgent              yes
+  CASignatureAlgorithms       sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  Ciphers                     aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
+  ControlMaster               auto
+  ControlPath                 ~/.ssh/cm/%C
+  HostbasedAcceptedAlgorithms ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  HostKeyAlgorithms           ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  IdentityAgent               /run/user/1000/ssh-agent.socket
+  IdentitiesOnly              yes
+  KexAlgorithms               mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group18-sha512,diffie-hellman-group16-sha512,diffie-hellman-group-exchange-sha256
+  MACs                        hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
+  PasswordAuthentication      no
+  PreferredAuthentications    publickey,keyboard-interactive
+  PubkeyAcceptedAlgorithms    ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  RequiredRSASize             3072
+  ServerAliveCountMax         10
+  ServerAliveInterval         30

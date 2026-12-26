@@ -1,0 +1,84 @@
+# shellcheck shell=bash
+#==============================================================================
+# WSL (Ubuntu 26.04): the Ubuntu aliases plus SSH through the Windows agent
+#==============================================================================
+# The keys are in the ssh-agent of Windows (from KeePassXC, for example). There are
+# two ways to it:
+#   1. ssh, scp and so on directly as Windows programs (aliases below); git does the
+#      same through GIT_SSH_COMMAND.
+#   2. For Linux programs that read SSH_AUTH_SOCK: a socket that socat passes on to
+#      the named pipe of the Windows agent through npiperelay.exe.
+
+# shellcheck source=ubuntu.sh
+. "${DOTFILES_DIR}/linux/os/ubuntu.sh"
+
+# Call wslpath once, not for each alias.
+# shellcheck disable=SC1003  # 'C:\' is a Windows path, not an escape.
+__win_c="$(wslpath 'C:\' 2>/dev/null)"
+__win_c="${__win_c%/}"
+__win_openssh="${__win_c}/Program Files/OpenSSH"
+
+if [ -x "${__win_openssh}/ssh.exe" ]; then
+    for __tool in scp sftp sftp-server ssh ssh-add ssh-agent ssh-keygen ssh-keyscan ssh-pkcs11-helper ssh-shellhost ssh-sk-helper sshd; do
+        # shellcheck disable=SC2139  # The path is to be fixed when it is defined.
+        [ -x "${__win_openssh}/${__tool}.exe" ] && alias "${__tool}=\"${__win_openssh}/${__tool}.exe\""
+    done
+    unset __tool
+    export GIT_SSH_COMMAND="\"${__win_openssh}/ssh.exe\""
+fi
+
+# npiperelay comes through winget (albertony.npiperelay, see
+# windows/configuration.winget) into WinGet\Packages, for the machine or the Windows
+# user depending on the scope; the old path from install.ps1 comes last. Search only
+# the user's own Windows profile, never C:\Users\*: otherwise another Windows user
+# could put an npiperelay.exe there, which this shell would then run.
+__win_userprofile() {
+    local cache="${XDG_CACHE_HOME:-${HOME}/.cache}/dotfiles/win-userprofile"
+    if [ -r "${cache}" ]; then
+        cat "${cache}"
+        return 0
+    fi
+    local profile
+    profile="$(cmd.exe /d /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')"
+    [ -n "${profile}" ] || return 1
+    profile="$(wslpath -u "${profile}" 2>/dev/null)" || return 1
+    mkdir -p "$(dirname "${cache}")" && printf '%s\n' "${profile}" > "${cache}"
+    printf '%s\n' "${profile}"
+}
+
+__find_npiperelay() {
+    # Otherwise zsh stops at a pattern without a match ("no matches found").
+    [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
+    local candidate win_home
+    # Installed for the machine (Program Files, only admins write there).
+    for candidate in \
+        "${__win_c}"/Program\ Files/WinGet/Packages/albertony.npiperelay_*/npiperelay.exe \
+        "${__win_c}/Program Files/npiperelay/npiperelay.exe"; do
+        if [ -x "${candidate}" ]; then
+            printf '%s\n' "${candidate}"
+            return 0
+        fi
+    done
+    # Installed for this Windows user.
+    win_home="$(__win_userprofile)" || return 1
+    for candidate in "${win_home}"/AppData/Local/Microsoft/WinGet/Packages/albertony.npiperelay_*/npiperelay.exe; do
+        if [ -x "${candidate}" ]; then
+            printf '%s\n' "${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
+# Search only if no relay listens on the socket yet (it mostly runs already).
+if [ -n "${SSH_AUTH_SOCK:-}" ] && command -v socat >/dev/null 2>&1 \
+   && ! ss -xl 2>/dev/null | grep -qF -- "${SSH_AUTH_SOCK}"; then
+    __npiperelay="$(__find_npiperelay || true)"
+    if [ -n "${__npiperelay}" ]; then
+        rm -f -- "${SSH_AUTH_SOCK}"
+        (setsid socat "UNIX-LISTEN:${SSH_AUTH_SOCK},fork,umask=077" \
+            "EXEC:\"${__npiperelay}\" -ei -s //./pipe/openssh-ssh-agent,nofork" &) >/dev/null 2>&1
+    fi
+fi
+unset -f __find_npiperelay __win_userprofile
+unset __win_c __win_openssh __npiperelay
+true

@@ -1,0 +1,174 @@
+# yaml-language-server: $schema=https://aka.ms/configuration-dsc-schema/0.2
+#
+# Software for Windows 11, applied by windows/setup.ps1 with
+#   winget configure --file windows/configuration.winget
+# Every entry is idempotent: installed packages are left alone.
+#
+# All IDs were checked against microsoft/winget-pkgs (2026-11-21). Replaced or
+# dropped compared to the old Scoop/Chocolatey setup:
+#   - Microsoft.OpenSSH.Beta      -> Microsoft.OpenSSH.Preview (renamed)
+#   - ExclaimerLtd.*              -> Exclaimer.CloudSignatureUpdateAgent (old ID never existed)
+#   - git-credential-manager      -> part of Git.Git
+#   - aria2                       -> only needed by Scoop
+#   - Docker Desktop              -> left out: WSL runs Docker Engine itself
+#                                    (linux/setup/ubuntu/docker.sh)
+properties:
+  configurationVersion: 0.2.0
+  resources:
+    #--- Shell and terminal -----------------------------------------------------
+    # PowerShell 7, fd and delta are per-user packages: winget refuses them in an
+    # elevated session, so windows/user.ps1 installs them.
+    # The runtime comes first, other packages (KeePassXC) need it.
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: vcredist
+      directives:
+        description: Visual C++ Redistributable
+      settings:
+        id: Microsoft.VCRedist.2015+.x64
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: terminal
+      directives:
+        description: Windows Terminal (preinstalled on Windows 11, kept up to date here)
+      settings:
+        id: Microsoft.WindowsTerminal
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: fzf
+      directives:
+        description: fzf (PSFzf in the profile uses it)
+      settings:
+        id: junegunn.fzf
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: zoxide
+      directives:
+        description: zoxide (smarter cd, same as in zsh)
+      settings:
+        id: ajeetdsouza.zoxide
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: ripgrep
+      directives:
+        description: ripgrep
+      settings:
+        id: BurntSushi.ripgrep.MSVC
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: bat
+      directives:
+        description: bat
+      settings:
+        id: sharkdp.bat
+        source: winget
+
+    #--- Git, SSH, GnuPG --------------------------------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: git
+      directives:
+        description: Git for Windows (includes Git LFS and Git Credential Manager)
+      settings:
+        id: Git.Git
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: git-crypt
+      directives:
+        description: git-crypt
+      settings:
+        id: AGWA.git-crypt
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: gnupg
+      directives:
+        description: GnuPG (signing; windows/update.ps1 verifies releases with it)
+      settings:
+        id: GnuPG.GnuPG
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: openssh
+      directives:
+        description: OpenSSH (newer than the Windows feature; ssh-agent for WSL)
+      settings:
+        id: Microsoft.OpenSSH.Preview
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: npiperelay
+      directives:
+        description: npiperelay (forwards the Windows ssh-agent into WSL)
+      settings:
+        id: albertony.npiperelay
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: keepassxc
+      directives:
+        description: KeePassXC (can serve SSH keys to the Windows ssh-agent)
+      settings:
+        id: KeePassXCTeam.KeePassXC
+        source: winget
+
+    #--- Development -------------------------------------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: vscode
+      directives:
+        description: Visual Studio Code
+      settings:
+        id: Microsoft.VisualStudioCode
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: openjdk
+      directives:
+        description: Microsoft Build of OpenJDK 25 (LTS)
+      settings:
+        id: Microsoft.OpenJDK.25
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: github-cli
+      directives:
+        description: GitHub CLI
+      settings:
+        id: GitHub.cli
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: github-copilot
+      directives:
+        description: GitHub Copilot app
+      settings:
+        id: GitHub.CopilotApp
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: nodejs
+      directives:
+        description: Node.js LTS
+      settings:
+        id: OpenJS.NodeJS.LTS
+        source: winget
+
+    #--- Tools and apps ----------------------------------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: powertoys
+      directives:
+        description: PowerToys
+      settings:
+        id: Microsoft.PowerToys
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: vlc
+      directives:
+        description: VLC
+      settings:
+        id: VideoLAN.VLC
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: acrobat-reader
+      directives:
+        description: Adobe Acrobat Reader
+      settings:
+        id: Adobe.Acrobat.Reader.64-bit
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: brave
+      directives:
+        description: Brave
+      settings:
+        id: Brave.Brave
+        source: winget

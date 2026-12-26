@@ -1,0 +1,2 @@
+# Basic tools that the modules need themselves (before the vendor sources).
+build-essential bzip2 ca-certificates curl git gnupg gpg lsb-release sudo unzip wget

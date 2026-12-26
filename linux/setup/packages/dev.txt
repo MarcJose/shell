@@ -1,0 +1,32 @@
+# Packages for Ubuntu 26.04. Missing names are reported and skipped.
+# Modules of their own install the web stack, Docker and TeX Live.
+
+# Shell and convenience
+zsh zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search
+fzf fd-find bat ripgrep zoxide tree trash-cli cowsay sl tmux screen
+command-not-found apt-file plocate colordiff git-delta jq jc bc hyperfine tokei
+
+# Version control and cryptography
+git-crypt git-lfs scdaemon pinentry-curses openssl
+
+# Compilers, languages, libraries
+clang llvm libclang-dev default-jdk maven perl rustup
+python3-full python3-dev python3-pip python3-venv python3-setuptools pipx
+libassuan-dev libgcrypt20-dev libgpg-error-dev libksba-dev libldap-dev libnpth0-dev
+unixodbc unixodbc-dev odbcinst sqlite3
+
+# Infrastructure (from the vendor sources)
+terraform tofu trivy kubectl kubeadm kubectx
+
+# Network and analysis
+bind9-dnsutils inetutils-telnet ldap-utils nmap whois socat iftop iotop htop sysstat smem pciutils
+openssh-server
+
+# Media and documents
+ffmpeg imagemagick graphviz
+
+# System and security
+cron debsecan debsums logwatch needrestart unattended-upgrades libpam-tmpdir rmlint rsync
+
+# Editors
+nano vim vim-syntastic

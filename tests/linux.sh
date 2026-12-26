@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+# Tests install.sh, update.sh and migrate.zsh in an empty home folder, with a signing key made for
+# the test and a local repository in place of GitHub. Needs git, gpg, zsh and script (util-linux).
+#
+#   tests/linux.sh
+set -euo pipefail
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
+# Start again without the environment of the caller and the Git configuration of the system:
+# XDG_*, GNUPGHOME or a rewritten URL could otherwise lead to the real files, keys and repositories.
+if [[ -z "${DOTFILES_TEST_DIR:-}" ]]; then
+    work="$(mktemp -d)"
+    trap 'rm -rf -- "${work}"' EXIT
+    mkdir "${work}/home"
+    env -i PATH="${PATH}" GIT_CONFIG_NOSYSTEM=1 TERM=xterm-256color LANG=C.UTF-8 HOME="${work}/home" SHELL=/bin/zsh \
+        DOTFILES_TEST_DIR="${work}" bash "${BASH_SOURCE[0]}"
+    exit
+fi
+work="${DOTFILES_TEST_DIR}"
+
+failures=0
+ok()   { printf 'ok    %s\n' "$1"; }
+fail() { printf 'FAIL  %s\n' "$1"; failures=$((failures + 1)); }
+# check <what> <command>...
+check() {
+    local what="$1"
+    shift
+    if "$@" > /dev/null 2>&1; then
+        ok "${what}"
+    else
+        fail "${what}"
+        # What the last terminal and the log of the switch said.
+        tail -n 5 "${work}/terminal.out" "${HOME}/.local/state/dotfiles/migrate.log" 2> /dev/null | sed 's/^/      /' || true
+    fi
+}
+not() { ! "$@"; }
+
+#------------------------------------------------------------------------------
+# A repository with the files of this checkout and a key of its own
+#------------------------------------------------------------------------------
+export GNUPGHOME="${work}/gnupg"
+mkdir -m 0700 "${GNUPGHOME}"
+new_key() {
+    gpg --batch --quiet --passphrase '' "${@:2}" --quick-generate-key "$1 <$1@example.invalid>" ed25519 sign never 2>/dev/null
+    gpg --list-keys --with-colons "$1@example.invalid" | awk -F: '$1 == "fpr" { print $10; exit }'
+}
+key="$(new_key good)"
+foreign="$(new_key foreign)"
+
+git config --global user.name Test
+git config --global user.email test@example.invalid
+git config --global init.defaultBranch main
+git config --global gpg.program gpg
+git config --global advice.detachedHead false
+git config --global safe.directory '*'
+git config --global url."${work}/origin".insteadOf https://github.com/MarcJose/shell.git
+
+source="${work}/source"
+git init -q "${source}"
+(cd "${root}" && git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf -) | tar -C "${source}" -xf -
+# The foreign key comes along but is not allowed, so that only the list can refuse it.
+gpg --armor --export "${key}" "${foreign}" > "${source}/keys/dotfiles-signing-key.asc"
+printf '%s\n' "${key}" > "${source}/keys/allowed-fingerprints"
+git -C "${source}" add -A
+git -C "${source}" commit -qm 'first'
+
+release() { git -C "${source}" tag -s -u "${2:-${key}}" -m "$1" "$1"; }
+next_commit() { git -C "${source}" commit -q --allow-empty -m "$1"; }
+publish() { rm -rf "${work}/origin"; git clone -q --mirror "${source}" "${work}/origin"; }
+drop_tag() { git -C "${source}" tag -d "$1" > /dev/null; }
+
+data="${HOME}/.local/share/dotfiles"
+state="${HOME}/.local/state/dotfiles"
+# Empties the home folder but for the Git configuration.
+new_home() {
+    find "${HOME}" -mindepth 1 -maxdepth 1 ! -name .gitconfig -exec rm -rf -- {} +
+    printf 'export TEST_OLD_PROFILE=1\n' > "${HOME}/.profile"
+    printf 'export TEST_LOCAL=1\n' > "${HOME}/.zshrc.local"
+}
+at_release() { [[ "$(git -C "${data}" describe --exact-match --tags HEAD 2>/dev/null)" == "$1" ]] && not git -C "${data}" symbolic-ref -q HEAD; }
+linked() { [[ "$(readlink -f "${HOME}/.zshrc")" == "${data}/linux/zshrc" ]]; }
+
+#------------------------------------------------------------------------------
+echo '== install.sh and update.sh'
+#------------------------------------------------------------------------------
+release v0.1.0
+publish
+new_home
+printf 'old\n' > "${HOME}/.zshrc"
+git clone -q "${work}/origin" "${data}"
+check 'install.sh --release runs' "${data}/linux/install.sh" --release
+check 'it switches to the signed release' at_release v0.1.0
+check 'it links ~/.zshrc' linked
+check 'it backs up the old ~/.zshrc' grep -rqx old "${state}/backup"
+backups="$(find "${state}/backup" -type f | wc -l)"
+check 'a second run succeeds' "${data}/linux/install.sh"
+check 'a second run changes nothing' test "$(find "${state}/backup" -type f | wc -l)" = "${backups}"
+
+update() { "${data}/linux/update.sh" --now > "${work}/update.out" 2>&1 || true; }
+# refused <reason>: still at v0.2.0, with this message
+refused() { at_release v0.2.0 && grep -q "$1" "${work}/update.out"; }
+
+next_commit second
+release v0.2.0
+publish
+update
+check 'a new signed release is installed' at_release v0.2.0
+
+next_commit third
+git -C "${source}" tag -a -m v0.3.0 v0.3.0
+publish
+update
+check 'an unsigned release is refused' refused 'invalid or missing'
+drop_tag v0.3.0
+
+release v0.3.0 "${foreign}"
+publish
+update
+check 'a release signed by another key is refused' refused 'unknown key'
+drop_tag v0.3.0
+
+# Signed for a single second.
+printf '#!/bin/sh\nexec gpg --default-sig-expire seconds=1 "$@"\n' > "${work}/gpg-short"
+chmod +x "${work}/gpg-short"
+git -C "${source}" -c gpg.program="${work}/gpg-short" tag -s -u "${key}" -m v0.3.0 v0.3.0
+sleep 2
+publish
+update
+check 'an expired signature is refused' refused 'invalid or missing\|expired'
+drop_tag v0.3.0
+
+git -C "${source}" checkout -q --orphan other
+git -C "${source}" commit -qm 'other history'
+release v0.3.0
+publish
+update
+check 'a release of another history is refused' refused 'does not build on'
+drop_tag v0.3.0
+git -C "${source}" checkout -q main
+
+release v0.3.0
+publish
+echo change >> "${data}/README.md"
+update
+check 'local changes prevent the update' refused 'Local changes'
+git -C "${data}" checkout -q README.md
+update
+check 'without them, the update goes on' at_release v0.3.0
+
+#------------------------------------------------------------------------------
+echo '== migrate.zsh'
+#------------------------------------------------------------------------------
+for os in archlinux ubuntu wsl-ubuntu; do
+    check "${os}/.zshrc leads to migrate.zsh" cmp "${root}/${os}/.zshrc" "${root}/linux/migrate.zsh"
+done
+
+# Opens a terminal, types a command that prints a line, waits for the line and closes the terminal.
+# A slow computer only takes longer: whatever runs before the prompt is not cut off.
+terminal() {
+    : > "${work}/terminal.out"
+    # Reading the output while it is written is the point.
+    # shellcheck disable=SC2094
+    {
+        # The shell in the terminal expands it.
+        # shellcheck disable=SC2016
+        echo 'echo "RESULT local=$TEST_LOCAL old=$TEST_OLD_PROFILE"'
+        for _ in {1..300}; do
+            # The typed command shows up as well, with the $ in it.
+            grep -q 'RESULT local=[^$]' "${work}/terminal.out" && break
+            sleep 0.2
+        done
+        echo exit
+    } | timeout 90 script -qefc 'zsh -i' /dev/null > "${work}/terminal.out" 2>&1 || true
+}
+bridge() { cp "${root}/linux/migrate.zsh" "${HOME}/.zshrc"; }
+usable() { grep -q 'RESULT local=1' "${work}/terminal.out"; }
+unchanged() { [[ ! -L "${HOME}/.zshrc" && ! -e "${data}" && ! -e "${data}.new" && ! -e "${state}/migration-unverified" ]]; }
+
+new_home
+bridge
+terminal
+check 'an old installation switches to the release' at_release v0.3.0
+check 'it is linked' linked
+check 'the new shell loads the local file' usable
+check 'nothing marks the clone as unverified' test ! -e "${state}/migration-unverified"
+
+new_home
+bridge
+check 'a single command stays silent' test "$(zsh -ic 'echo only this' 2>/dev/null)" = 'only this'
+check 'and changes nothing' unchanged
+
+git -C "${source}" tag -l | xargs git -C "${source}" tag -d > /dev/null
+publish
+terminal
+check 'without a release, nothing changes' unchanged
+check 'and the shell is usable' usable
+
+git -C "${source}" tag -a -m v0.1.0 v0.1.0
+publish
+terminal
+check 'with an unsigned release, nothing changes' unchanged
+drop_tag v0.1.0
+
+mv "${work}/origin" "${work}/away"
+terminal
+check 'offline, nothing changes' unchanged
+check 'and the shell is usable' usable
+rm -rf "${work}/away"
+
+# What is left of an unverified clone must never run.
+publish
+mkdir -p "${data}/linux" "${state}"
+printf '#!/bin/sh\ntouch "%s/executed"\n' "${work}" > "${data}/linux/install.sh"
+chmod +x "${data}/linux/install.sh"
+touch "${state}/migration-unverified"
+terminal
+check 'the rest of an unverified clone does not run' test ! -e "${work}/executed"
+check 'and is deleted' unchanged
+
+new_home
+mkdir -p "${data%/*}"
+git clone -q "${work}/origin" "${data}"
+echo change >> "${data}/README.md"
+bridge
+terminal
+check "the user's own clone is linked" linked
+check 'and stays on its branch, with its changes' test "$(git -C "${data}" symbolic-ref --short HEAD) $(git -C "${data}" status --short)" = 'main  M README.md'
+
+gpgconf --kill all 2>/dev/null || true
+if ((failures > 0)); then
+    printf '%s of the tests failed.\n' "${failures}"
+    exit 1
+fi
+echo 'All tests passed.'

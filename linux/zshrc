@@ -1,0 +1,324 @@
+#==============================================================================
+# ~/.zshrc: interactive zsh (Arch, Ubuntu 26.04, WSL)
+#==============================================================================
+# Linked as ~/.zshrc. The environment already comes from ~/.profile (through
+# ~/.zshenv); this file has only what an interactive shell needs.
+#
+# Structure:
+#   1. find out the repository and the operating system
+#   2. shared functions and aliases (linux/shell/*.sh)
+#   3. additions for each operating system (linux/os/<os>.sh)
+#   4. zsh itself: options, completion, plugins, keys, prompt
+#   5. local additions, update check, welcome message
+#------------------------------------------------------------------------------
+
+
+#==============================================================================
+# 1. Repository and operating system
+#==============================================================================
+# This file is a symlink into the repository; :A resolves it.
+typeset -g DOTFILES_DIR="${${(%):-%x}:A:h:h}"
+
+if [[ -n "${WSL_DISTRO_NAME:-}" || -e /proc/sys/fs/binfmt_misc/WSLInterop ]]; then
+    typeset -g DOTFILES_OS=wsl
+elif [[ -r /etc/arch-release ]]; then
+    typeset -g DOTFILES_OS=arch
+elif [[ -r /etc/os-release ]] && grep -qE '^(ID|ID_LIKE)=.*(ubuntu|debian)' /etc/os-release; then
+    typeset -g DOTFILES_OS=ubuntu
+else
+    typeset -g DOTFILES_OS=unknown
+fi
+
+# GPG needs the terminal for the passphrase; $TTY costs no process.
+export GPG_TTY="${TTY}"
+
+
+#==============================================================================
+# 2. and 3. Shared modules, then the operating system
+#==============================================================================
+for __dotfiles_module in "${DOTFILES_DIR}"/linux/shell/*.sh(N); do
+    source "${__dotfiles_module}"
+done
+[[ -r "${DOTFILES_DIR}/linux/os/${DOTFILES_OS}.sh" ]] && source "${DOTFILES_DIR}/linux/os/${DOTFILES_OS}.sh"
+unset __dotfiles_module
+
+# Load the first readable file of the list; distributions keep the plugins in
+# different places.
+__source_first() {
+    local candidate
+    for candidate in "$@"; do
+        if [[ -r "${candidate}" ]]; then
+            source "${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+
+#==============================================================================
+# 4a. History and behavior
+#==============================================================================
+[[ -d "${HISTFILE:h}" ]] || mkdir -p "${HISTFILE:h}"
+setopt EXTENDED_HISTORY       # timestamps in the history
+setopt HIST_IGNORE_DUPS       # do not save direct repetitions
+setopt HIST_REDUCE_BLANKS
+setopt HIST_IGNORE_SPACE      # do not save commands with a leading space
+setopt SHARE_HISTORY          # share the history between sessions (writes at once)
+setopt COMPLETE_ALIASES
+setopt NO_BEEP
+setopt AUTO_CD
+setopt CORRECT
+setopt EXTENDED_GLOB
+setopt INTERACTIVE_COMMENTS
+setopt HASH_LIST_ALL
+setopt NOTIFY
+setopt NO_FLOW_CONTROL
+ttyctl -f
+
+
+#==============================================================================
+# 4b. Completion
+#==============================================================================
+[[ -d "${XDG_CACHE_HOME}/zsh" ]] || mkdir -p "${XDG_CACHE_HOME}/zsh"
+# The user's own completions (deno, rustup) before those of the system.
+fpath=("${XDG_CONFIG_HOME}/zsh/completions"(N/) "${BUN_INSTALL}"(N/) ${fpath})
+
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path "${XDG_CACHE_HOME}/zsh/zcompcache"
+zstyle ':completion:*' menu select=2
+zstyle ':completion::complete:*' gain-privileges 1
+zstyle ':completion:*' rehash true
+zstyle ':completion:*' accept-exact '*(N)'
+zstyle ':completion:*:descriptions' format '%U%B%d%b%u'
+zstyle ':completion:*:warnings' format '%BSorry, no matches for: %d%b'
+zstyle ':completion:*:pacman:*' force-list always
+zstyle ':completion:*:*:pacman:*' menu yes select
+zstyle ':completion:*:*:kill:*' menu yes select
+zstyle ':completion:*:kill:*' force-list always
+zstyle ':completion:*:*:killall:*' menu yes select
+zstyle ':completion:*:killall:*' force-list always
+zstyle ':completion:*' list-prompt '%SAt %p: Hit TAB for more, or the character to insert%s'
+zstyle ':completion:*' select-prompt '%SScrolling active: current selection at %p%s'
+zstyle ':completion:*:*:*:*:processes' command "ps -u ${USER} -o pid,user,comm -w -w"
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
+zstyle ':completion:*' completer _expand _complete _ignored _approximate
+
+zmodload zsh/complist
+autoload -Uz compinit bashcompinit
+# -d expects a file, not a directory.
+compinit -d "${XDG_CACHE_HOME}/zsh/zcompdump-${ZSH_VERSION}"
+bashcompinit
+
+# Completions of tools that bring no zsh file.
+(( ${+commands[terraform]} )) && complete -o nospace -C "${commands[terraform]}" terraform
+(( ${+commands[tofu]} )) && complete -o nospace -C "${commands[tofu]}" tofu
+(( ${+commands[kubectl]} )) && source <(kubectl completion zsh)
+
+
+#==============================================================================
+# 4c. Tools with shell integration
+#==============================================================================
+[[ -r "${XDG_CONFIG_HOME}/dircolors" ]] && eval "$(dircolors "${XDG_CONFIG_HOME}/dircolors")"
+
+# Node Version Manager: the Arch package or an installation of its own, only once.
+__source_first /usr/share/nvm/init-nvm.sh "${NVM_DIR}/nvm.sh" >/dev/null
+[[ -r "${NVM_DIR}/bash_completion" ]] && source "${NVM_DIR}/bash_completion"
+
+# Anaconda
+if [[ -x /opt/anaconda/bin/conda ]]; then
+    if __conda_setup="$(/opt/anaconda/bin/conda shell.zsh hook 2>/dev/null)"; then
+        eval "${__conda_setup}"
+    else
+        __source_first /opt/anaconda/etc/profile.d/conda.sh || path=(/opt/anaconda/bin ${path})
+    fi
+    unset __conda_setup
+fi
+
+# Safe Chain (protection against malicious npm and pip packages) brings its own wrappers.
+[[ -r "${HOME}/.safe-chain/scripts/init-posix.sh" ]] && source "${HOME}/.safe-chain/scripts/init-posix.sh"
+
+# zoxide replaces cd itself, so no alias cd=z is needed.
+(( ${+commands[zoxide]} )) && eval "$(zoxide init zsh --cmd cd)"
+
+
+#==============================================================================
+# 4d. Plugins (the order matters)
+#==============================================================================
+# fzf: Ctrl+T, Ctrl+R, Alt+C and **<Tab>. `fzf --zsh` exists since 0.48.
+if ! source <(fzf --zsh 2>/dev/null) 2>/dev/null || ! (( ${+widgets[fzf-history-widget]} )); then
+    __source_first /usr/share/fzf/key-bindings.zsh /usr/share/doc/fzf/examples/key-bindings.zsh
+    __source_first /usr/share/fzf/completion.zsh /usr/share/doc/fzf/examples/completion.zsh
+fi
+
+# Suggestions from history and completion, in gray behind the cursor.
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=244'
+ZSH_AUTOSUGGEST_HISTORY_IGNORE='cd *'
+__source_first \
+    /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
+    /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+
+# Name the package that has an unknown command.
+__source_first /usr/share/doc/pkgfile/command-not-found.zsh /etc/zsh_command_not_found
+
+# Syntax highlighting has to come after all plugins that create widgets.
+__source_first \
+    /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+    /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+# Substring search in the history; its documentation says to load it after highlighting.
+__source_first \
+    /usr/share/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh \
+    /usr/share/zsh-history-substring-search/zsh-history-substring-search.zsh \
+    "${XDG_DATA_HOME}/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh"
+
+
+#==============================================================================
+# 4e. Keys
+#==============================================================================
+typeset -g -A key
+key[Home]="${terminfo[khome]}"
+key[End]="${terminfo[kend]}"
+key[Insert]="${terminfo[kich1]}"
+key[Backspace]="${terminfo[kbs]}"
+key[Delete]="${terminfo[kdch1]}"
+key[Up]="${terminfo[kcuu1]}"
+key[Down]="${terminfo[kcud1]}"
+key[Left]="${terminfo[kcub1]}"
+key[Right]="${terminfo[kcuf1]}"
+key[PageUp]="${terminfo[kpp]}"
+key[PageDown]="${terminfo[knp]}"
+key[Shift-Tab]="${terminfo[kcbt]}"
+key[Control-Left]="${terminfo[kLFT5]}"
+key[Control-Right]="${terminfo[kRIT5]}"
+
+# Up/down arrow: substring search if loaded, otherwise prefix search.
+if (( ${+widgets[history-substring-search-up]} )); then
+    __history_up=history-substring-search-up
+    __history_down=history-substring-search-down
+else
+    autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+    zle -N up-line-or-beginning-search
+    zle -N down-line-or-beginning-search
+    __history_up=up-line-or-beginning-search
+    __history_down=down-line-or-beginning-search
+fi
+
+[[ -n "${key[Home]}"          ]] && bindkey -- "${key[Home]}"          beginning-of-line
+[[ -n "${key[End]}"           ]] && bindkey -- "${key[End]}"           end-of-line
+[[ -n "${key[Insert]}"        ]] && bindkey -- "${key[Insert]}"        overwrite-mode
+[[ -n "${key[Backspace]}"     ]] && bindkey -- "${key[Backspace]}"     backward-delete-char
+[[ -n "${key[Delete]}"        ]] && bindkey -- "${key[Delete]}"        delete-char
+[[ -n "${key[Up]}"            ]] && bindkey -- "${key[Up]}"            "${__history_up}"
+[[ -n "${key[Down]}"          ]] && bindkey -- "${key[Down]}"          "${__history_down}"
+[[ -n "${key[Left]}"          ]] && bindkey -- "${key[Left]}"          backward-char
+[[ -n "${key[Right]}"         ]] && bindkey -- "${key[Right]}"         forward-char
+[[ -n "${key[PageUp]}"        ]] && bindkey -- "${key[PageUp]}"        beginning-of-buffer-or-history
+[[ -n "${key[PageDown]}"      ]] && bindkey -- "${key[PageDown]}"      end-of-buffer-or-history
+[[ -n "${key[Shift-Tab]}"     ]] && bindkey -- "${key[Shift-Tab]}"     reverse-menu-complete
+[[ -n "${key[Control-Left]}"  ]] && bindkey -- "${key[Control-Left]}"  backward-word
+[[ -n "${key[Control-Right]}" ]] && bindkey -- "${key[Control-Right]}" forward-word
+# Also without application mode (in some terminals in tmux, for example).
+bindkey '^[[A' "${__history_up}"
+bindkey '^[[B' "${__history_down}"
+unset __history_up __history_down
+# Ctrl+Space accepts the suggestion. Tab stays with fzf (**<Tab>).
+bindkey '^ ' autosuggest-accept
+
+# Terminfo keys apply only in application mode.
+if (( ${+terminfo[smkx]} && ${+terminfo[rmkx]} )); then
+    autoload -Uz add-zle-hook-widget
+    zle_application_mode_start() { echoti smkx; }
+    zle_application_mode_stop() { echoti rmkx; }
+    add-zle-hook-widget -Uz zle-line-init zle_application_mode_start
+    add-zle-hook-widget -Uz zle-line-finish zle_application_mode_stop
+fi
+
+# Help on builtins and commands: Alt+H or `help <command>`.
+autoload -Uz run-help run-help-git run-help-ip run-help-openssl run-help-sudo run-help-svn
+(( ${+aliases[run-help]} )) && unalias run-help
+alias help=run-help
+
+
+#==============================================================================
+# 4f. Directory stack
+#==============================================================================
+autoload -Uz add-zsh-hook
+DIRSTACKFILE="${XDG_CACHE_HOME}/zsh/dirs"
+DIRSTACKSIZE=100
+setopt AUTO_PUSHD PUSHD_SILENT PUSHD_TO_HOME PUSHD_IGNORE_DUPS PUSHD_MINUS
+# New shells start in the directory visited last.
+if [[ -f "${DIRSTACKFILE}" ]] && (( ${#dirstack} == 0 )); then
+    dirstack=("${(@f)"$(< "${DIRSTACKFILE}")"}")
+    [[ -d "${dirstack[1]}" ]] && builtin cd -q -- "${dirstack[1]}"
+fi
+__chpwd_dirstack() {
+    print -l -- "${PWD}" "${(u)dirstack[@]}" >| "${DIRSTACKFILE}"
+}
+add-zsh-hook -Uz chpwd __chpwd_dirstack
+
+
+#==============================================================================
+# 4g. Prompt
+#==============================================================================
+# Without PROMPT_SUBST: branch or profile names such as `$(command)` would otherwise run
+# every time the prompt is shown. The values are filled in here, with % signs doubled
+# so that they do not count as prompt codes.
+setopt NO_PROMPT_SUBST
+autoload -Uz vcs_info
+zstyle ':vcs_info:*' enable git svn
+zstyle ':vcs_info:*' actionformats '%b|%a'
+zstyle ':vcs_info:*' formats '%b'
+
+__prompt_escape() { REPLY="${1//\%/%%}"; }
+
+__prompt_precmd() {
+    local segments='' REPLY
+    vcs_info
+    if [[ -n "${VIRTUAL_ENV:-}" ]]; then
+        __prompt_escape "${VIRTUAL_ENV:t}"; segments+="(%F{blue}${REPLY}%f)"
+    fi
+    if [[ -n "${AWS_PROFILE:-}" ]]; then
+        __prompt_escape "${AWS_PROFILE}"; segments+="(%F{yellow}${REPLY}%f)"
+    fi
+    if [[ -r .terraform/environment ]]; then
+        __prompt_escape "$(< .terraform/environment)"; segments+="(%F{magenta}${REPLY}%f)"
+    fi
+    if [[ -n "${vcs_info_msg_0_}" ]]; then
+        __prompt_escape "${vcs_info_msg_0_}"; segments+="(%F{cyan}${REPLY}%f)"
+    fi
+    PROMPT="[%(?.%F{green}✔.%F{red}✗)%f][%F{green}%D{%Y-%m-%d} %T%f][%F{green}%n%f]${segments}"$'\n'"%F{green}→%f "
+}
+add-zsh-hook precmd __prompt_precmd
+RPROMPT='%B%F{cyan}%2d%f%b'
+
+# True colors, otherwise the nearest of the 256.
+[[ "${COLORTERM:-}" == (24bit|truecolor) || "${terminfo[colors]}" -eq 16777216 ]] || zmodload zsh/nearcolor
+autoload -Uz colors && colors
+
+
+#==============================================================================
+# 5. Local additions, update, welcome message
+#==============================================================================
+[[ -r "${HOME}/.zshrc.local" ]] && source "${HOME}/.zshrc.local"
+
+# Once per boot, look for a new signed release in the background (linux/update.sh). Show
+# the messages of the last run here.
+__dotfiles_update_check() {
+    local state_dir="${XDG_STATE_HOME}/dotfiles" boot_id=''
+    if [[ -r "${state_dir}/notice" ]]; then
+        print -r -- "$(< "${state_dir}/notice")"
+        rm -f -- "${state_dir}/notice"
+    fi
+    [[ "${DOTFILES_AUTO_UPDATE:-1}" == 1 && -x "${DOTFILES_DIR}/linux/update.sh" ]] || return 0
+    [[ -r /proc/sys/kernel/random/boot_id ]] && boot_id="$(< /proc/sys/kernel/random/boot_id)"
+    [[ -n "${boot_id}" && -r "${state_dir}/last-boot" && "$(< "${state_dir}/last-boot")" == "${boot_id}" ]] && return 0
+    "${DOTFILES_DIR}/linux/update.sh" --auto >/dev/null 2>&1 &!
+}
+__dotfiles_update_check
+
+# System information at the start; DOTFILES_WELCOME=0 in ~/.zshrc.local turns it off.
+[[ "${DOTFILES_WELCOME:-1}" == 1 ]] && __welcome
+true
