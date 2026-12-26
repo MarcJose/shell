@@ -45,6 +45,7 @@ Describe a change that users notice in `CHANGELOG.md`, under `Unreleased`.
 
 1. On a branch such as `release/1.2.0`, give the section `Unreleased` of `CHANGELOG.md` the version
    and the date: `## [1.2.0] - 2027-01-31`. Merge it into `main`.
-2. Tag the merge on `main` and push the tag: `git tag -a v1.2.0 -m v1.2.0 && git push origin v1.2.0`
+2. Tag the merge on `main` and push the tag: `git tag -s v1.2.0 -m v1.2.0 && git push origin v1.2.0`
 
-The tag starts the workflow that publishes the release. Such tags cannot be moved or deleted.
+The tag must be signed (`-s`) with a key from `keys/allowed-fingerprints`, otherwise installations
+refuse the update. The tag starts the workflow that publishes the release. Such tags cannot be moved or deleted.
