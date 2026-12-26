@@ -15,6 +15,7 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 ### Changed
 
 - One shared zsh configuration for Arch, Ubuntu and WSL, linked from a local clone.
+- Comments, messages and documentation are in English.
 
 ### Removed
 

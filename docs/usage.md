@@ -1,0 +1,205 @@
+# Usage
+
+- [Linux and WSL](#linux-and-wsl)
+- [A whole Ubuntu machine](#a-whole-ubuntu-machine)
+- [Windows 11](#windows-11)
+- [Local settings](#local-settings)
+- [Updates](#updates)
+- [Old installations](#old-installations)
+
+## Linux and WSL
+
+```sh
+git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
+~/.local/share/dotfiles/linux/install.sh --release
+```
+
+`install.sh` links `~/.profile`, `~/.zshenv` and `~/.zshrc` into the clone, and creates the
+directories that the configuration expects. Existing files go to
+`~/.local/state/dotfiles/backup/<date>/`. Running it again changes nothing.
+
+With `--release`, it also switches the clone to the newest signed release, and prints the
+fingerprint of the signing key first. Without it, the clone stays on its branch and gets no
+automatic updates.
+
+It needs `zsh`, `git` and `gpg`. These are used if they are installed: `fzf`, `fd`, `bat`, `zoxide`,
+`zsh-autosuggestions`, `zsh-syntax-highlighting`, `zsh-history-substring-search`, `trash-cli`,
+`cowsay`, `pkgfile` on Arch and `command-not-found` on Ubuntu.
+
+## A whole Ubuntu machine
+
+`linux/setup/ubuntu.sh` turns a fresh Ubuntu 26.04, native or in WSL, into a development machine. It
+also links the shell files. Run it as your normal user; it calls `sudo` where needed:
+
+```sh
+git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
+~/.local/share/dotfiles/linux/setup/ubuntu.sh
+```
+
+| Option | What it does |
+|---|---|
+| `--list` | shows the modules |
+| `--only web,user` | runs only these modules |
+| `--skip texlive` | runs all but these |
+| `--yes` | takes the defaults instead of asking |
+
+The modules set up:
+
+- packages, and the package sources of Docker, HashiCorp, OpenTofu, Trivy and Kubernetes
+- hardening of the system and of the SSH server
+- the settings of WSL
+- Docker
+- a web stack of nginx, PHP-FPM, MariaDB and phpMyAdmin, for localhost only
+- TeX Live, which takes several GB
+- the IBM i Access ODBC driver
+- the user environment: SSH, Git, GnuPG and editors
+- Rust, Node.js through nvm, Deno and Bun
+
+Every module can run again without changing anything. Packages that the release does not have are
+reported and skipped. Downloads outside of apt are checked: the AWS CLI by its signature, TFLint,
+Deno and Bun by the checksums of their releases, and the unsigned IBM package by the checksum in its
+index. The Session Manager plugin of AWS has none of these, and is only downloaded over HTTPS.
+
+The setup leaves existing personal files alone, such as `~/.ssh/config` and those of Git, GnuPG, vim,
+AWS and npm. On machines from the old `wsl-ubuntu/setup.sh`, it unlocks `/etc/resolv.conf`, and
+replaces the old package sources, their keys, the link of the Docker socket and the sudoers file
+with `Defaults insults`.
+
+### WSL
+
+`windows\user.ps1` writes these settings. Without it, put them into `%UserProfile%\.wslconfig` on
+Windows:
+
+```ini
+[wsl2]
+networkingMode=mirrored
+dnsTunneling=true
+autoProxy=true
+
+[experimental]
+autoMemoryReclaim=gradual
+sparseVhd=true
+```
+
+## Windows 11
+
+### Only the profile
+
+`windows\install.ps1 -Release` needs no admin rights. It writes a loader of two lines into the
+profiles of PowerShell 7 and Windows PowerShell 5.1, which loads `windows\profile.ps1` from the
+clone. Existing profiles go to `%LOCALAPPDATA%\dotfiles\backup\`. It also adds the shared Git
+settings to your global configuration through `include.path`.
+
+### A whole Windows machine
+
+1. In a **normal** PowerShell window, so that the clone belongs to your user. Git refuses clones
+   from an elevated window with "dubious ownership":
+
+   ```powershell
+   winget install --id Git.Git --exact --source winget
+   $env:Path += ";$env:ProgramFiles\Git\cmd"
+   git clone https://github.com/MarcJose/shell.git "$HOME\.dotfiles"
+   ```
+
+2. In an **elevated** Windows PowerShell with the same user account. Restart Windows afterwards:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+   & "$HOME\.dotfiles\windows\setup.ps1"
+   ```
+
+3. After the restart, in a **normal** window again:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+   & "$HOME\.dotfiles\windows\user.ps1"
+   ```
+
+Then run `linux/setup/ubuntu.sh` inside of Ubuntu. Both scripts can run again, and
+`-Skip debloat,wsl` leaves steps out. A failing step is reported at the end.
+
+The steps of `setup.ps1`, for the machine:
+
+| Step | What it does |
+|---|---|
+| `debloat` | removes preinstalled apps, among them Xbox, Outlook, Media Player and Widgets; keeps Snipping Tool, Teams, OneDrive and Photos |
+| `openssh` | removes the OpenSSH client of Windows, which the package from winget replaces |
+| `packages` | installs the apps and tools in [`configuration.winget`](../windows/configuration.winget) |
+| `sudo` | turns on the `sudo` of Windows 11 24H2 and newer |
+| `sshagent` | starts the OpenSSH agent automatically, also for WSL; turns off the SSH server of the package, which would block port 22 in WSL |
+| `system` | prefers post-quantum TLS, turns on long paths, turns off web results in Start, deletes the shortcuts on the public desktop |
+| `wsl` | turns on WSL |
+
+The steps of `user.ps1`, for your user:
+
+| Step | What it does |
+|---|---|
+| `packages` | installs PowerShell 7, `fd` and `delta` |
+| `modules` | installs `PSWindowsUpdate` and `PSFzf` for both versions of PowerShell |
+| `vscode` | installs extensions of VS Code |
+| `sshconfig` | adds post-quantum `KexAlgorithms` to `~/.ssh/config` |
+| `preferences` | changes the settings below and restarts Explorer |
+| `profile` | runs `windows\install.ps1 -Release` |
+| `wsl` | writes `.wslconfig` and installs Ubuntu 26.04 as the default distribution; asks for your Linux user |
+
+The execution policy of your user becomes `RemoteSigned`.
+
+The step `preferences` sets:
+
+- **Colors.** Dark mode, and an automatic accent color on Start, the taskbar and title bars.
+- **Taskbar.** Start on the left, only on the main display, without search box, task view, chat and
+  Copilot. The first run removes all pins. The clock is in the notification center.
+- **Desktop.** Only the Recycle Bin. The first run deletes the shortcuts.
+- **Start.** More pins, without recent apps, most used apps and recommendations.
+- **Search.** Without Bing, cloud content and search history.
+- **Lock screen.** Without Windows Spotlight and widgets.
+- **Advertising.** No silent installation of apps, no tips and suggestions, no advertising ID.
+- **Explorer.** Shows file extensions and hidden files, opens "This PC", asks before deleting, and has
+  the classic context menu. Home has no frequent folders, recommendations or cloud files.
+- **Other.** Clipboard history, text suggestions for the hardware keyboard, no game mode, no Game Bar on
+  the Xbox button, and Windows Terminal as the default terminal.
+
+The setup no longer uses Scoop and Chocolatey. Uninstall them if you need them for nothing else.
+
+## Local settings
+
+What belongs to one machine goes into files that are never overwritten:
+
+| System | Files |
+|---|---|
+| Linux | `~/.profile.local`, `~/.zshenv.local`, `~/.zshrc.local` |
+| Windows | `Microsoft.PowerShell_profile.local.ps1` beside `$PROFILE` |
+
+Two settings go there as well:
+
+| Linux, in `~/.zshrc.local` | Windows | What it turns off |
+|---|---|---|
+| `DOTFILES_WELCOME=0` | `$DotfilesWelcome = $false` | the welcome message |
+| `DOTFILES_AUTO_UPDATE=0` | `$DotfilesAutoUpdate = $false` | the automatic updates |
+
+## Updates
+
+Once per boot, the first interactive shell looks for a new signed release in the background, and the
+next shell shows the result. [architecture.md](architecture.md#how-an-update-decides) has the rules.
+
+| | Linux | Windows |
+|---|---|---|
+| Update by hand | `linux/update.sh --now` | `windows\update.ps1 -Now` |
+| Log | `~/.local/state/dotfiles/update.log` | `%LOCALAPPDATA%\dotfiles\update.log` |
+
+Windows needs GnuPG for the signature, which `configuration.winget` installs.
+
+## Old installations
+
+Earlier versions copied their files into the home folder and updated themselves from `main`. They
+switch on their own: the old updater fetches the new version, and the next terminal clones the
+repository, changes to the newest signed release and links the new files. If something is missing, such
+as the network, the shell starts with the old environment and the next one tries again.
+
+Your local files and the history stay in use. Replaced files go to the backup folder.
+
+Two cases need a step by hand:
+
+- On Linux, the old updater clones over SSH. Without an SSH key at GitHub it never ran; install the
+  new version once, as described above.
+- On Windows, the switch needs Git, GnuPG and a normal window, not an elevated one.

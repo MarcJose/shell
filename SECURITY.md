@@ -1,65 +1,48 @@
-# Security Policy
+# Security
 
-## Supported Versions
+shell runs in every terminal you open, updates itself, and its setup scripts change the system with
+admin rights. Reports of flaws are welcome, and each one gets serious attention.
 
-Use this section to tell people about which versions of your project are currently being supported with security updates.
+## Reporting a vulnerability
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.1.x   | :white_check_mark: |
-| 1.0.x   | :x:                |
-| 0.9.x   | :white_check_mark: |
-| < 0.9   | :x:                |
+Please report it privately, not in a public issue or pull request:
 
-## Reporting a Vulnerability
+- through GitHub, under
+  [Security → Report a vulnerability](https://github.com/MarcJose/shell/security/advisories/new),
+  the preferred way, or
+- by mail to Marc Jose, [marc@hahn-jose.de](mailto:marc@hahn-jose.de).
 
-We take the security of this project seriously. If you have discovered a security vulnerability in our project, please follow these steps to report it to us:
+Helpful are the version (`git describe --tags` in the clone), the system, the steps that show the
+problem, and what an attacker gains by it. A rough report is better than none.
 
-1. **Do Not** disclose the vulnerability publicly until it has been addressed by our team.
+You can expect an answer within a week. Once the problem is clear, a new release fixes it, and a
+GitHub security advisory describes it. Unless you prefer otherwise, the advisory and the changelog
+name you. Please keep the details private until the release is out. If a fix takes longer than 90
+days, you and the maintainer agree on a date together.
 
-2. Please email us at [marc@hahn-jose.de](mailto:marc@hahn-jose.de?subject=%5BSECURITY%5D%20Shell) with the following details:
+## Supported versions
 
-   - A description of the vulnerability
-   - Steps to reproduce the issue
-   - Possible impacts of the vulnerability
-   - Any potential mitigations you've identified
+Fixes go into the newest release only. Installations fetch it by themselves.
 
-3. You should receive an initial response to your report within 48 hours, acknowledging receipt of your vulnerability report.
+## What counts
 
-4. Our security team will investigate the issue and keep you informed of the progress.
+Among others:
 
-5. Once the issue is confirmed and resolved, we will notify you and discuss the process of public disclosure.
+- An update that installs something without a valid signature by an allowed key, or goes back to an
+  older version.
+- An old installation that runs files of the clone before their signature is checked.
+- The name of a branch, a folder or a file that makes the shell run something.
+- A setup script that opens a service to the network, or leaves the system weaker than it says.
+- A download that is used without the check that [docs/usage.md](docs/usage.md) describes.
+- Another user of the same machine who gets their own code to run in your shell.
 
-## What to Expect
+A flaw in one of the installed programs belongs to its project.
 
-- We will respond to your initial email within 48 hours with confirmation of receipt.
-- We will keep you informed about the progress of fixing the vulnerability.
-- We will notify you when the vulnerability is fixed.
-- We will publicly disclose the vulnerability after it has been fully resolved, giving credit to the reporter unless they wish to remain anonymous.
+## What to know
 
-## Disclosure Policy
-
-- The vulnerability will be disclosed publicly once a patch is ready, typically within 90 days of the initial report.
-- If a fix is not possible within 90 days, we will inform you and provide regular updates on the progress.
-
-## Security Update Process
-
-- Security updates will be released as soon as possible once a vulnerability is confirmed and fixed.
-- We will create a security advisory on our GitHub repository detailing the vulnerability and the versions affected.
-- Users will be notified through our official channels (mailing list, blog, Twitter) about the security update.
-
-## Bug Bounty Program
-
-At this time, we do not offer a paid bug bounty program. However, we deeply appreciate the efforts of security researchers and will publicly acknowledge your contribution (unless you prefer to remain anonymous).
-
-## Security-Related Configuration
-
-- Always use HTTPS in production environments.
-- Keep all dependencies up to date, especially those related to security.
-- Use environment variables for sensitive information, never hard-code them.
-
-## Third-Party Libraries
-
-We regularly review and update third-party libraries used in this project. If you discover a security vulnerability in one of our dependencies, please let us know so we can update it as quickly as possible.
-
-Thank you for helping to keep this project and our users safe!
+- The first installation trusts the clone. Compare the fingerprint with the one in the
+  [README](README.md#install).
+- The switch of old installations trusts `main` once, as those always did. From then on, only
+  signed releases count.
+- shell sends no data about you. It contacts GitHub for updates, and the setup scripts contact the
+  sources of the packages. Some functions ask other services, only when you call them.
