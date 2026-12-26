@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  # Other branches are checked through their pull requests, which would otherwise run every
+  # job twice.
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+# A newer push to the same branch makes the running checks pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Installation, signed updates and the switch of old installations, in an empty home folder.
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends zsh gnupg
+      - run: tests/check.sh --tests
+
+  # The scripts have to work in both, as Windows brings only 5.1.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: GnuPG
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\GnuPG\bin\gpg.exe") -and -not (Test-Path "$env:ProgramFiles\GnuPG\bin\gpg.exe")) {
+            winget install --id GnuPG.GnuPG --exact --source winget --silent --accept-package-agreements --accept-source-agreements
+          }
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser
+          .\tests\windows.ps1 -Install
+      - name: PowerShell 7
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser
+          ./tests/windows.ps1 -Install
+
+  # Syntax and lints of the shell scripts, license headers and documentation, with the tools of
+  # Arch Linux.
+  lint:
+    runs-on: ubuntu-latest
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - run: pacman -Syu --noconfirm --needed git reuse shellcheck vale zsh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The checkout belongs to another user than the container's root, and REUSE asks git.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: tests/check.sh --lint
+      - run: tests/check.sh --texts
