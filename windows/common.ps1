@@ -1,4 +1,4 @@
-# Shared helpers for setup.ps1, install.ps1 and update.ps1.
+# Shared helpers for setup.ps1, user.ps1, install.ps1 and update.ps1.
 # Works in Windows PowerShell 5.1 and PowerShell 7. ASCII only: 5.1 reads
 # files without BOM as ANSI.
 
@@ -77,4 +77,19 @@ function Update-SessionPath {
         [Environment]::GetEnvironmentVariable('Path', 'Machine'),
         [Environment]::GetEnvironmentVariable('Path', 'User')
     ) -join ';'
+}
+
+# Run one named setup step. A failing step is reported and remembered, the
+# following ones still run. The calling script provides $Skip.
+$script:FailedSteps = @()
+function Invoke-Step {
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][scriptblock]$Body)
+    if ($Skip -contains $Name) { Write-Status "Skipping $Name" -Color DarkGray; return }
+    Write-Status "Step: $Name" -Color Yellow
+    try {
+        & $Body
+    } catch {
+        Write-Warning "Step $Name failed: $($_.Exception.Message)"
+        $script:FailedSteps += $Name
+    }
 }

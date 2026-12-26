@@ -1,21 +1,22 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Sets up Windows 11: apps (winget), PowerShell modules, ssh-agent, WSL, profile.
+    Machine-wide part of the Windows 11 setup. user.ps1 does the rest.
 
 .DESCRIPTION
     Run once from an elevated PowerShell (5.1 is fine on a fresh machine)
-    inside the clone. Every step can run again without changing anything.
+    inside the clone, restart Windows, then run user.ps1 as the normal user.
+    Every step can run again without changing anything.
 
     Steps (skip any with -Skip):
       debloat   remove preinstalled apps that are rarely wanted
+      openssh   remove the old OpenSSH client that ships with Windows
       packages  winget configure --file windows\configuration.winget
       sudo      enable the built-in sudo (Windows 11 24H2+), inline mode
       sshagent  start the OpenSSH agent automatically (used by WSL)
-      modules   PowerShell modules: PSWindowsUpdate, PSFzf
-      vscode    VS Code extensions
-      wsl       WSL with Ubuntu 26.04 and %UserProfile%\.wslconfig
-      profile   windows\install.ps1 (profile loader, Git include)
+      system    post-quantum TLS, long paths, no web results in Start,
+                no shortcuts on the public desktop
+      wsl       enable WSL (the distribution comes with user.ps1)
 
 .PARAMETER Skip
     Steps to leave out, e.g. -Skip debloat,wsl
@@ -23,7 +24,7 @@
     Do not offer a restart at the end.
 #>
 param(
-    [ValidateSet('debloat', 'packages', 'sudo', 'sshagent', 'modules', 'vscode', 'wsl', 'profile')]
+    [ValidateSet('debloat', 'openssh', 'packages', 'sudo', 'sshagent', 'system', 'wsl')]
     [string[]]$Skip = @(),
     [switch]$NoRestart
 )
@@ -38,51 +39,50 @@ if (-not (Test-Command winget)) {
     throw 'winget missing. Install or repair "App Installer" from the Microsoft Store, then run again.'
 }
 
-# The profile runs local scripts; RemoteSigned for the current user is enough
-# (files from a git clone carry no Mark of the Web).
-$policy = Get-ExecutionPolicy -Scope CurrentUser
-if ($policy -notin 'RemoteSigned', 'Unrestricted', 'Bypass') {
-    Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force
-    Write-Status 'Execution policy (CurrentUser): RemoteSigned'
-}
-
 $restartNeeded = $false
-function Invoke-Step([string]$Name, [scriptblock]$Body) {
-    if ($Skip -contains $Name) { Write-Status "Skipping $Name" -Color DarkGray; return }
-    Write-Status "Step: $Name" -Color Yellow
-    & $Body
-}
 
 #==============================================================================
 Invoke-Step debloat {
-    # Still shipped with current Windows 11 builds and rarely wanted. Kept on
-    # purpose: Snipping Tool (ScreenSketch), Media Player (ZuneMusic), Teams,
-    # Outlook, Xbox apps needed by Game Pass, and frameworks.
+    # Windows 11 apps. Some only exist in older 11 builds (Cortana, Mail, Maps, People,
+    # Movies & TV) or arrive later through the Store (Copilot, Office Hub, Family).
+    # Kept on purpose: Store, App Installer (winget), Terminal, Notepad, Paint, Photos,
+    # Calculator, Camera, codecs, Edge, Teams, OneDrive and Microsoft.ScreenSketch
+    # (the Snipping Tool behind Win+Shift+S).
     $apps = @(
         'Clipchamp.Clipchamp'
+        'Microsoft.549981C3F5F10'               # Cortana
         'Microsoft.BingNews'
         'Microsoft.BingSearch'
         'Microsoft.BingWeather'
+        'Microsoft.Copilot'
+        'Microsoft.Edge.GameAssist'
+        'Microsoft.GamingApp'                   # Xbox
         'Microsoft.GetHelp'
-        'Microsoft.Getstarted'
+        'Microsoft.Getstarted'                  # Tips
         'Microsoft.MicrosoftOfficeHub'
         'Microsoft.MicrosoftSolitaireCollection'
         'Microsoft.MicrosoftStickyNotes'
+        'Microsoft.OutlookForWindows'
+        'Microsoft.People'
         'Microsoft.PowerAutomateDesktop'
         'Microsoft.Todos'
         'Microsoft.Windows.DevHome'
         'Microsoft.WindowsAlarms'
+        'microsoft.windowscommunicationsapps'   # Mail and Calendar
         'Microsoft.WindowsFeedbackHub'
         'Microsoft.WindowsMaps'
         'Microsoft.WindowsSoundRecorder'
-        'Microsoft.YourPhone'
-        'Microsoft.ZuneVideo'
+        'Microsoft.Xbox.TCUI'
+        'Microsoft.XboxGamingOverlay'
+        'Microsoft.XboxIdentityProvider'
+        'Microsoft.XboxSpeechToTextOverlay'
+        'Microsoft.YourPhone'                   # Phone Link
+        'Microsoft.ZuneMusic'                   # Media Player
+        'Microsoft.ZuneVideo'                   # Movies & TV
+        'MicrosoftCorporationII.MicrosoftFamily'
         'MicrosoftCorporationII.QuickAssist'
-        'king.com.*'
-        'SpotifyAB.SpotifyMusic'
-        'Disney.37853FC22B2CE'
-        'Facebook.Facebook'
-        'BytedancePte.Ltd.TikTok'
+        'MicrosoftWindows.Client.WebExperience' # Widgets
+        'MicrosoftWindows.CrossDevice'          # Phone Link companion
     )
     $installed = @(Get-AppxPackage -AllUsers)
     $provisioned = @(Get-AppxProvisionedPackage -Online)
@@ -98,6 +98,31 @@ Invoke-Step debloat {
         foreach ($package in ($provisioned | Where-Object DisplayName -like $pattern)) {
             Remove-AppxProvisionedPackage -Online -PackageName $package.PackageName -ErrorAction SilentlyContinue | Out-Null
         }
+    }
+}
+
+#==============================================================================
+Invoke-Step openssh {
+    # The OpenSSH 9.5 client shipped with Windows rejects the mlkem768x25519-sha256
+    # KexAlgorithms that user.ps1 writes to ~/.ssh/config. Microsoft.OpenSSH.Preview
+    # from configuration.winget replaces it. Before the packages step, because both
+    # register the same ssh-agent service. Not without that step: no ssh would be left.
+    $newSsh = Join-Path $env:ProgramFiles 'OpenSSH\ssh.exe'
+    if ($Skip -contains 'packages' -and -not (Test-Path $newSsh)) {
+        Write-Warning 'Step packages is skipped and the new OpenSSH is missing; old client kept.'
+        return
+    }
+    $clients = @(Get-WindowsCapability -Online -Name 'OpenSSH.Client*' | Where-Object State -eq 'Installed')
+    if ($clients.Count -eq 0) { Write-Host '  old OpenSSH client is not installed'; return }
+    foreach ($client in $clients) {
+        Remove-WindowsCapability -Online -Name $client.Name | Out-Null
+        Write-Host "  removed $($client.Name)"
+    }
+    # Already installed: reinstall it, so its ssh-agent service is registered again.
+    if (Test-Path $newSsh) {
+        Invoke-Native winget @('install', '--exact', '--id', 'Microsoft.OpenSSH.Preview', '--source', 'winget',
+            '--scope', 'machine', '--force', '--silent', '--accept-source-agreements',
+            '--accept-package-agreements', '--disable-interactivity')
     }
 }
 
@@ -137,57 +162,37 @@ Invoke-Step sshagent {
 }
 
 #==============================================================================
-Invoke-Step modules {
-    # PSResourceGet comes with PowerShell 7.4+. PowerShell 7 and Windows
-    # PowerShell 5.1 use different user module folders, so the modules are
-    # installed for 7 and saved into the 5.1 folder as well.
-    $pwsh = Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe'
-    if (-not (Test-Path $pwsh)) {
-        Write-Warning 'PowerShell 7 not installed yet; modules skipped (run setup.ps1 -Skip debloat,packages again).'
-        return
+Invoke-Step system {
+    # Schannel (system TLS), not SSH: prefer the hybrid post-quantum key exchange.
+    # Older Windows builds do not know the curve; the other settings still apply.
+    $curve = 'X25519_MLKEM768'
+    try {
+        # Get-TlsEccCurve returns the whole list as one object; ForEach-Object unrolls it
+        $curves = @(Get-TlsEccCurve | ForEach-Object { $_ })
+        if ($curves.Count -eq 0 -or $curves[0] -ne $curve) {
+            Enable-TlsEccCurve -Name $curve -Position 0
+            $script:restartNeeded = $true
+            Write-Host "  $curve is now the preferred TLS curve (after a restart)"
+        }
+    } catch {
+        Write-Warning "Could not enable ${curve}: $($_.Exception.Message)"
     }
-    $ps5Modules = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules'
-    New-Item -ItemType Directory -Path $ps5Modules -Force | Out-Null
-    $command = @(
-        '$ErrorActionPreference = "Stop"',
-        '$names = "PSWindowsUpdate", "PSFzf"',
-        'Install-PSResource -Name $names -Scope CurrentUser -TrustRepository',
-        ('Save-PSResource -Name $names -TrustRepository -Path "' + $ps5Modules + '"')
-    ) -join '; '
-    Invoke-Native $pwsh @('-NoProfile', '-NonInteractive', '-Command', $command)
-}
 
-#==============================================================================
-Invoke-Step vscode {
-    Update-SessionPath
-    if (-not (Test-Command code)) { Write-Warning 'VS Code not found; extensions skipped.'; return }
-    $extensions = @(
-        'amazonwebservices.aws-toolkit-vscode'
-        'christian-kohler.path-intellisense'
-        'DavidAnson.vscode-markdownlint'
-        'EditorConfig.EditorConfig'
-        'GitHub.copilot-chat'
-        'github.vscode-github-actions'
-        'GitHub.vscode-pull-request-github'
-        'GitHub.remotehub'
-        'Gruntfuggly.todo-tree'
-        'mechatroner.rainbow-csv'
-        'ms-dotnettools.vscode-dotnet-runtime'
-        'ms-vscode-remote.remote-ssh'
-        'ms-vscode-remote.remote-ssh-edit'
-        'ms-vscode-remote.remote-wsl'
-        'ms-vscode.remote-explorer'
-        'ms-vscode.remote-repositories'
-        'redhat.vscode-yaml'
-        'usernamehw.errorlens'
-    )
-    $present = @(code --list-extensions)
-    foreach ($extension in $extensions) {
-        if ($present -contains $extension) { continue }
-        code --install-extension $extension --force | Out-Null
-        if ($LASTEXITCODE -ne 0) { Write-Warning "Extension $extension failed (exit $LASTEXITCODE)" }
-        else { Write-Host "  installed $extension" }
-    }
+    # Paths over 260 characters, for Git checkouts and node_modules
+    Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -Value 1 -Type DWord
+
+    # No web results in the Start menu search. Here and not in user.ps1: normal users
+    # cannot write to Software\Policies, not even in HKCU.
+    # Not here: the widgets policy (Dsh\AllowNewsAndInterests). Windows blocks scripts
+    # from writing it (UCPD), and removing MicrosoftWindows.Client.WebExperience in
+    # the debloat step is enough; the weather on the taskbar is gone after a restart.
+    $policyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Explorer'
+    if (-not (Test-Path $policyPath)) { New-Item -Path $policyPath -Force | Out-Null }
+    New-ItemProperty -Path $policyPath -Name 'DisableSearchBoxSuggestions' -Value 1 -PropertyType DWord -Force | Out-Null
+
+    # Installers put their shortcuts on the desktop of all users, updates often again
+    Get-ChildItem -Path "$env:PUBLIC\Desktop" -Filter '*.lnk' -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
 #==============================================================================
@@ -204,59 +209,12 @@ Invoke-Step wsl {
     } else {
         wsl.exe --update | Out-Null
     }
-
-    $wslConfig = Join-Path $env:USERPROFILE '.wslconfig'
-    if (Test-Path -LiteralPath $wslConfig) {
-        Write-Host "  $wslConfig exists, left unchanged (recommended keys: see README)"
-    } else {
-        $memoryGB = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
-        $wslMemory = [math]::Max(2, [math]::Min(16, [math]::Floor($memoryGB / 2)))
-        $wslCpus = [math]::Max(1, [math]::Min(8, [math]::Floor([Environment]::ProcessorCount / 2)))
-        Write-Utf8File -Path $wslConfig -Content (@(
-            '[wsl2]',
-            '# Half of RAM and CPU threads, at most 16 GB and 8 threads',
-            "memory=${wslMemory}GB",
-            "processors=$wslCpus",
-            '# Share the Windows network interfaces; localhost works both ways',
-            'networkingMode=mirrored',
-            '# DNS through Windows (VPN-friendly); WSL writes resolv.conf',
-            'dnsTunneling=true',
-            'autoProxy=true',
-            'guiApplications=true',
-            '',
-            '[experimental]',
-            '# Give unused memory back to Windows, shrink the virtual disk',
-            'autoMemoryReclaim=gradual',
-            'sparseVhd=true',
-            ''
-        ) -join "`r`n")
-        Write-Host "  written $wslConfig"
-    }
-
-    $distro = 'Ubuntu-26.04'
-    $installedDistros = (wsl.exe --list --quiet 2>$null) -replace "`0", '' | Where-Object { $_ }
-    if ($installedDistros -contains $distro) {
-        Write-Host "  $distro already installed"
-    } elseif ($script:restartNeeded) {
-        Write-Host "  After the restart: wsl --install -d $distro"
-    } else {
-        # --no-launch: the user account is created on first start, not here.
-        Invoke-Native wsl.exe @('--install', '--distribution', $distro, '--no-launch')
-        Write-Host "  $distro installed. First start creates your Linux user, then run inside it:"
-        Write-Host '    git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles'
-        Write-Host '    ~/.local/share/dotfiles/linux/setup/ubuntu.sh'
-    }
 }
 
-#==============================================================================
-Invoke-Step profile {
-    # -Release: switch the clone to the newest signed release; without it the
-    # clone stays on its branch and never updates itself.
-    & (Join-Path $PSScriptRoot 'install.ps1') -Release
-}
-
-Write-Status 'Setup finished.' -Color Green
+if ($FailedSteps.Count -gt 0) { Write-Warning "Failed steps: $($FailedSteps -join ', ')" }
+Write-Status 'Machine setup finished.' -Color Green
+Write-Status "Next: restart Windows, then in a normal (not elevated) PowerShell: & '$(Join-Path $PSScriptRoot 'user.ps1')'"
 if ($restartNeeded -and -not $NoRestart) {
-    $answer = Read-Host 'A restart is needed to finish WSL. Restart now? (y/n)'
+    $answer = Read-Host 'A restart is needed. Restart now? (y/n)'
     if ($answer -eq 'y') { Restart-Computer }
 }

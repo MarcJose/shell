@@ -2,7 +2,7 @@
 #
 # Loaded by the small loader that windows\install.ps1 writes into $PROFILE.
 # Rules for this file:
-#   - nothing is installed at start (setup.ps1 does that), no network access
+#   - nothing is installed at start (user.ps1 does that), no network access
 #     in the foreground,
 #   - ASCII only: Windows PowerShell 5.1 reads files without BOM as ANSI,
 #   - nothing that shadows a built-in Windows 11 command (sudo, edit).
@@ -45,7 +45,7 @@ if ($Host.Name -eq 'ConsoleHost' -and (Get-Module -ListAvailable -Name PSReadLin
     }
 }
 
-# Ctrl+T files, Ctrl+R history, like fzf in zsh (module PSFzf from setup.ps1).
+# Ctrl+T files, Ctrl+R history, like fzf in zsh (module PSFzf from user.ps1).
 if ((Test-CommandExists fzf) -and (Get-Module -ListAvailable -Name PSFzf)) {
     Import-Module PSFzf
     Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
@@ -110,7 +110,7 @@ function Update-AllSoftware {
         Import-Module PSWindowsUpdate
         Install-WindowsUpdate -MicrosoftUpdate -AcceptAll -IgnoreReboot
     } else {
-        Write-Warning 'PSWindowsUpdate missing (installed by windows\setup.ps1); Windows Update skipped.'
+        Write-Warning 'PSWindowsUpdate missing (installed by windows\user.ps1); Windows Update skipped.'
     }
 
     if (Test-CommandExists winget) {

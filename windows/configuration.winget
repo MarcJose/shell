@@ -10,21 +10,13 @@
 #   - ExclaimerLtd.*              -> Exclaimer.CloudSignatureUpdateAgent (old ID never existed)
 #   - git-credential-manager      -> part of Git.Git
 #   - aria2                       -> only needed by Scoop
-#   - DejaVuSansMono/RobotoMono NF -> no winget package; JetBrains Mono NF stays
 #   - Docker Desktop              -> left out: WSL runs Docker Engine itself
-#                                    (linux/setup/ubuntu/docker.sh). Re-enable below
-#                                    if you need Windows containers.
+#                                    (linux/setup/ubuntu/docker.sh)
 properties:
   configurationVersion: 0.2.0
   resources:
     #--- Shell and terminal -----------------------------------------------------
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: powershell
-      directives:
-        description: PowerShell 7
-      settings:
-        id: Microsoft.PowerShell
-        source: winget
+    # PowerShell 7 is MSIX only and installed per user by windows/user.ps1.
     - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: terminal
       directives:
@@ -141,6 +133,27 @@ properties:
       settings:
         id: Microsoft.VCRedist.2015+.x64
         source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: github-cli
+      directives:
+        description: GitHub CLI
+      settings:
+        id: GitHub.cli
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: github-copilot
+      directives:
+        description: GitHub Copilot app
+      settings:
+        id: GitHub.CopilotApp
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: nodejs
+      directives:
+        description: Node.js LTS
+      settings:
+        id: OpenJS.NodeJS.LTS
+        source: winget
 
     #--- Tools and apps ----------------------------------------------------------
     - resource: Microsoft.WinGet.DSC/WinGetPackage
@@ -163,4 +176,11 @@ properties:
         description: Adobe Acrobat Reader
       settings:
         id: Adobe.Acrobat.Reader.64-bit
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: brave
+      directives:
+        description: Brave
+      settings:
+        id: Brave.Brave
         source: winget
