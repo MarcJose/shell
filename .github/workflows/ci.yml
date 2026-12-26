@@ -26,6 +26,9 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends zsh gnupg
+      # Others can write to folders of the completion on the runner. zsh asks what to do then, and
+      # would take the input of the tests as the answer.
+      - run: zsh -fc 'autoload -Uz compaudit; compaudit 2>/dev/null | xargs --no-run-if-empty sudo chmod go-w'
       - run: tests/check.sh --tests
 
   # The scripts have to work in both, as Windows brings only 5.1.
@@ -38,12 +41,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The installer never ends on the runner, but its files are all the tests need. The checksum is
+      # the one from the winget manifest of GnuPG.GnuPG.
       - name: GnuPG
         shell: pwsh
+        env:
+          FILE: gnupg-w32-2.5.24_20260923.exe
+          SHA256: ea6f9dee2cccd83287432625b8b399173805add81d27067fcaf019c0c4da1ad8
         run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\GnuPG\bin\gpg.exe") -and -not (Test-Path "$env:ProgramFiles\GnuPG\bin\gpg.exe")) {
-            winget install --id GnuPG.GnuPG --exact --source winget --silent --accept-package-agreements --accept-source-agreements
-          }
+          $installer = Join-Path $env:RUNNER_TEMP $env:FILE
+          Invoke-WebRequest "https://gnupg.org/ftp/gcrypt/binary/$env:FILE" -OutFile $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:SHA256) { throw 'Wrong checksum' }
+          & "$env:ProgramFiles\7-Zip\7z.exe" x -y "-o$env:ProgramFiles\GnuPG" $installer | Out-Null
+          & "$env:ProgramFiles\GnuPG\bin\gpg.exe" --version
       - name: Windows PowerShell 5.1
         shell: powershell
         run: |
