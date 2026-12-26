@@ -27,7 +27,7 @@ apt_repo kubernetes \
 # unsignierte IBM-Quelle ([trusted=yes]); IBM kommt jetzt als geprueftes .deb.
 for old in /usr/share/keyrings/hashicorp-archive-keyring.gpg /usr/share/keyrings/trivy.gpg \
            /etc/apt/keyrings/opentofu.gpg /etc/apt/keyrings/opentofu-repo.gpg \
-           /etc/apt/keyrings/kubernetes-apt-keyring.gpg /etc/apt/keyrings/docker.asc \
+           /etc/apt/keyrings/kubernetes-apt-keyring.gpg \
            /etc/apt/sources.list.d/ibmi-acs.list; do
     if [[ -e "${old}" ]]; then
         sudo rm -f -- "${old}"
