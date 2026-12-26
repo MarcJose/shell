@@ -143,9 +143,9 @@ step is reported at the end and does not stop the others.
 |---|---|
 | `debloat` | removes preinstalled apps, including Xbox, Outlook, Media Player and Widgets (keeps Snipping Tool, Teams, OneDrive, Photos) |
 | `openssh` | removes the OpenSSH client that ships with Windows; the winget package replaces it |
-| `packages` | `winget configure` with [`windows/configuration.winget`](windows/configuration.winget): all apps and CLI tools |
+| `packages` | `winget configure` with [`windows/configuration.winget`](windows/configuration.winget): the other apps and CLI tools |
 | `sudo` | enables the built-in `sudo` (Windows 11 24H2+), inline mode |
-| `sshagent` | starts the OpenSSH agent automatically; WSL uses it through npiperelay |
+| `sshagent` | starts the OpenSSH agent automatically; WSL uses it through npiperelay. Disables the SSH server that comes with the package, it would block port 22 in WSL |
 | `system` | prefers post-quantum TLS, enables long paths, turns off web results in Start, deletes the shortcuts on the public desktop |
 | `wsl` | enables WSL |
 
@@ -153,7 +153,7 @@ step is reported at the end and does not stop the others.
 
 | Step | What it does |
 |---|---|
-| `powershell` | PowerShell 7 (MSIX) |
+| `packages` | PowerShell 7, `fd` and `delta`, which winget installs per user |
 | `modules` | `PSWindowsUpdate` and `PSFzf` for PowerShell 7 and 5.1 |
 | `vscode` | VS Code extensions |
 | `sshconfig` | adds post-quantum `KexAlgorithms` to `~/.ssh/config` |

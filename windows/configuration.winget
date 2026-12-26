@@ -16,7 +16,16 @@ properties:
   configurationVersion: 0.2.0
   resources:
     #--- Shell and terminal -----------------------------------------------------
-    # PowerShell 7 is MSIX only and installed per user by windows/user.ps1.
+    # PowerShell 7, fd and delta are per-user packages: winget refuses them in an
+    # elevated session, so windows/user.ps1 installs them.
+    # The runtime comes first, other packages (KeePassXC) need it.
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: vcredist
+      directives:
+        description: Visual C++ Redistributable
+      settings:
+        id: Microsoft.VCRedist.2015+.x64
+        source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: terminal
       directives:
@@ -46,13 +55,6 @@ properties:
         id: BurntSushi.ripgrep.MSVC
         source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: fd
-      directives:
-        description: fd
-      settings:
-        id: sharkdp.fd
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: bat
       directives:
         description: bat
@@ -74,13 +76,6 @@ properties:
         description: git-crypt
       settings:
         id: AGWA.git-crypt
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: delta
-      directives:
-        description: delta (pager in configs/git/config)
-      settings:
-        id: dandavison.delta
         source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: gnupg
@@ -125,13 +120,6 @@ properties:
         description: Microsoft Build of OpenJDK 25 (LTS)
       settings:
         id: Microsoft.OpenJDK.25
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: vcredist
-      directives:
-        description: Visual C++ Redistributable
-      settings:
-        id: Microsoft.VCRedist.2015+.x64
         source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: github-cli

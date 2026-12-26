@@ -13,7 +13,7 @@
       openssh   remove the old OpenSSH client that ships with Windows
       packages  winget configure --file windows\configuration.winget
       sudo      enable the built-in sudo (Windows 11 24H2+), inline mode
-      sshagent  start the OpenSSH agent automatically (used by WSL)
+      sshagent  start the OpenSSH agent automatically (used by WSL), no SSH server
       system    post-quantum TLS, long paths, no web results in Start,
                 no shortcuts on the public desktop
       wsl       enable WSL (the distribution comes with user.ps1)
@@ -40,6 +40,7 @@ if (-not (Test-Command winget)) {
 }
 
 $restartNeeded = $false
+$hadSshServer = [bool](Get-Service -Name sshd -ErrorAction SilentlyContinue)
 
 #==============================================================================
 Invoke-Step debloat {
@@ -84,19 +85,21 @@ Invoke-Step debloat {
         'MicrosoftWindows.Client.WebExperience' # Widgets
         'MicrosoftWindows.CrossDevice'          # Phone Link companion
     )
-    $installed = @(Get-AppxPackage -AllUsers)
+    # Provisioned packages first (they would come back for new users), then the
+    # installed ones. Every app on its own: some cannot be removed on some builds.
     $provisioned = @(Get-AppxProvisionedPackage -Online)
-    foreach ($pattern in $apps) {
-        foreach ($package in ($installed | Where-Object Name -like $pattern)) {
-            try {
-                Remove-AppxPackage -Package $package.PackageFullName -AllUsers -ErrorAction Stop
-                Write-Host "  removed $($package.Name)"
-            } catch {
-                Write-Warning "Could not remove $($package.Name): $($_.Exception.Message)"
+    $installed = @(Get-AppxPackage -AllUsers)
+    foreach ($app in $apps) {
+        try {
+            foreach ($package in ($provisioned | Where-Object DisplayName -eq $app)) {
+                Remove-AppxProvisionedPackage -Online -PackageName $package.PackageName | Out-Null
             }
-        }
-        foreach ($package in ($provisioned | Where-Object DisplayName -like $pattern)) {
-            Remove-AppxProvisionedPackage -Online -PackageName $package.PackageName -ErrorAction SilentlyContinue | Out-Null
+            foreach ($package in ($installed | Where-Object Name -eq $app)) {
+                Remove-AppxPackage -Package $package.PackageFullName -AllUsers
+                Write-Host "  removed $app"
+            }
+        } catch {
+            Write-Warning "Could not remove ${app}: $($_.Exception.Message)"
         }
     }
 }
@@ -128,15 +131,33 @@ Invoke-Step openssh {
 
 #==============================================================================
 Invoke-Step packages {
-    # One failing package (removed from winget, hash mismatch) must not stop
-    # the remaining steps; winget lists the failed units itself.
-    try {
-        Invoke-Native winget @('configure', '--file', (Join-Path $PSScriptRoot 'configuration.winget'),
-            '--accept-configuration-agreements', '--disable-interactivity')
-    } catch {
-        Write-Warning "winget configure reported failures (see above): $($_.Exception.Message)"
+    # A fresh Windows 11 ships winget 1.6, where "configure" is still switched off
+    # and enabling it needs the Store. Newer versions work out of the box.
+    # 0x8A15002B: no newer version available
+    if ([version]((winget --version) -replace '^v|-.*$') -lt [version]'1.10') {
+        Write-Host '  updating winget itself (App Installer)...'
+        Invoke-Native winget @('upgrade', '--exact', '--id', 'Microsoft.AppInstaller', '--source', 'winget',
+            '--silent', '--accept-source-agreements', '--accept-package-agreements',
+            '--disable-interactivity') -AllowedExitCodes @(0, 0x8A15002B)
     }
-    Update-SessionPath
+
+    # A failing package (removed from winget, hash mismatch) does not stop the
+    # others; winget lists the failed units itself and returns an error.
+    # Second attempt: on a fresh Windows the Store updates the App Installer in the
+    # background and kills a running winget. What is already installed is skipped.
+    $configure = @('configure', '--file', (Join-Path $PSScriptRoot 'configuration.winget'),
+        '--accept-configuration-agreements', '--disable-interactivity')
+    try {
+        try {
+            Invoke-Native winget $configure
+        } catch {
+            Write-Warning "$($_.Exception.Message); trying once more in 30 seconds"
+            Start-Sleep -Seconds 30
+            Invoke-Native winget $configure
+        }
+    } finally {
+        Update-SessionPath
+    }
 }
 
 #==============================================================================
@@ -158,6 +179,18 @@ Invoke-Step sshagent {
         if ($service.StartType -ne 'Automatic') { Set-Service -Name ssh-agent -StartupType Automatic }
         if ($service.Status -ne 'Running') { Start-Service -Name ssh-agent }
         Write-Host '  ssh-agent: automatic, running (keys: ssh-add, or KeePassXC SSH agent integration)'
+    }
+
+    # Microsoft.OpenSSH.Preview always brings the SSH server along and starts it.
+    # Only the client and the agent are wanted here, and with mirrored networking the
+    # server takes port 22 away from WSL: installing openssh-server there then fails.
+    $server = Get-Service -Name sshd -ErrorAction SilentlyContinue
+    if ($server -and -not $hadSshServer) {
+        Stop-Service -Name sshd -Force
+        Set-Service -Name sshd -StartupType Disabled
+        Write-Host '  sshd: disabled (came with the OpenSSH package)'
+    } elseif ($server -and $server.Status -eq 'Running') {
+        Write-Warning 'The Windows SSH server (sshd) is running. On port 22 it blocks openssh-server in WSL and linux/setup/ubuntu.sh fails; if you do not need it: Set-Service sshd -StartupType Disabled; Stop-Service sshd'
     }
 }
 

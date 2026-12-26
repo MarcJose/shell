@@ -8,7 +8,7 @@
     can run again.
 
     Steps (skip any with -Skip):
-      powershell   PowerShell 7 (MSIX, for this user)
+      packages     PowerShell 7, fd and delta (winget, for this user)
       modules      PowerShell modules: PSWindowsUpdate, PSFzf
       vscode       VS Code extensions
       sshconfig    post-quantum KexAlgorithms in ~/.ssh/config
@@ -22,7 +22,7 @@
     WSL distribution to install; linux/setup/ubuntu.sh needs Ubuntu 26.04.
 #>
 param(
-    [ValidateSet('powershell', 'modules', 'vscode', 'sshconfig', 'preferences', 'wsl', 'profile')]
+    [ValidateSet('packages', 'modules', 'vscode', 'sshconfig', 'preferences', 'wsl', 'profile')]
     [string[]]$Skip = @(),
     [string]$Distribution = 'Ubuntu-26.04'
 )
@@ -36,8 +36,14 @@ if (Test-Admin) { throw 'Run user.ps1 from a normal PowerShell, not as administr
 # (files from a git clone carry no Mark of the Web).
 $policy = Get-ExecutionPolicy -Scope CurrentUser
 if ($policy -notin 'RemoteSigned', 'Unrestricted', 'Bypass') {
-    Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force
-    Write-Status 'Execution policy (CurrentUser): RemoteSigned'
+    # Saves the setting, but still throws when a narrower scope overrides it, e.g.
+    # "-Scope Process Bypass" from the README. So check the result instead.
+    try { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force } catch { Write-Verbose "$_" }
+    if ((Get-ExecutionPolicy -Scope CurrentUser) -eq 'RemoteSigned') {
+        Write-Status 'Execution policy (CurrentUser): RemoteSigned'
+    } else {
+        Write-Warning 'Could not set the execution policy to RemoteSigned; the profile may not load.'
+    }
 }
 
 function Set-RegistryValue {
@@ -59,13 +65,21 @@ function Set-RegistryValue {
 }
 
 #==============================================================================
-Invoke-Step powershell {
-    # Microsoft.PowerShell is MSIX only. Provisioning it for all users from
-    # setup.ps1 is often blocked by policy (access denied), so install it here.
+Invoke-Step packages {
+    # Packages for this user only. PowerShell is MSIX, provisioning it for all users
+    # is often blocked by policy (access denied); winget refuses fd and delta in an
+    # elevated session. Everything else: configuration.winget.
     # 0x8A15002B: no newer version available, 0x8A150061: already installed
-    Invoke-Native winget @('install', '--exact', '--id', 'Microsoft.PowerShell', '--source', 'winget',
-        '--scope', 'user', '--silent', '--accept-source-agreements', '--accept-package-agreements',
-        '--disable-interactivity') -AllowedExitCodes @(0, 0x8A15002B, 0x8A150061)
+    $failed = @()
+    foreach ($id in 'Microsoft.PowerShell', 'sharkdp.fd', 'dandavison.delta') {
+        try {
+            Invoke-Native winget @('install', '--exact', '--id', $id, '--source', 'winget',
+                '--scope', 'user', '--silent', '--accept-source-agreements', '--accept-package-agreements',
+                '--disable-interactivity') -AllowedExitCodes @(0, 0x8A15002B, 0x8A150061)
+        } catch { $failed += $id }
+    }
+    Update-SessionPath
+    if ($failed.Count -gt 0) { throw "not installed: $($failed -join ', ')" }
 }
 
 #==============================================================================
@@ -75,14 +89,18 @@ Invoke-Step modules {
     # installed for 7 and saved into the 5.1 folder as well.
     # MSIX: pwsh.exe is an alias in %LOCALAPPDATA%\Microsoft\WindowsApps.
     Update-SessionPath
-    if (-not (Test-Command pwsh)) { throw 'PowerShell 7 not found (step powershell).' }
+    if (-not (Test-Command pwsh)) { throw 'PowerShell 7 not found (step packages).' }
     $ps5Modules = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules'
     New-Item -ItemType Directory -Path $ps5Modules -Force | Out-Null
+    # Only PSGallery: PowerShell 7.7 also asks the Microsoft registry (mcr.microsoft.com)
+    # and gives up when the module is not there.
+    # Single quotes only: Windows PowerShell 5.1 drops double quotes in arguments
+    # of native programs.
     $command = @(
-        '$ErrorActionPreference = "Stop"',
-        '$names = "PSWindowsUpdate", "PSFzf"',
-        'Install-PSResource -Name $names -Scope CurrentUser -TrustRepository',
-        ('Save-PSResource -Name $names -TrustRepository -Path "' + $ps5Modules + '"')
+        "`$ErrorActionPreference = 'Stop'"
+        "`$names = 'PSWindowsUpdate', 'PSFzf'"
+        "Install-PSResource -Name `$names -Repository PSGallery -Scope CurrentUser -TrustRepository"
+        "Save-PSResource -Name `$names -Repository PSGallery -TrustRepository -Path '$($ps5Modules -replace "'", "''")'"
     ) -join '; '
     Invoke-Native pwsh @('-NoProfile', '-NonInteractive', '-Command', $command)
 }
@@ -92,24 +110,16 @@ Invoke-Step vscode {
     Update-SessionPath
     if (-not (Test-Command code)) { Write-Warning 'VS Code not found; extensions skipped.'; return }
     $extensions = @(
-        'amazonwebservices.aws-toolkit-vscode'
-        'christian-kohler.path-intellisense'
-        'DavidAnson.vscode-markdownlint'
         'EditorConfig.EditorConfig'
-        'GitHub.copilot-chat'
-        'github.vscode-github-actions'
+        'GitHub.vscode-github-actions'
         'GitHub.vscode-pull-request-github'
         'GitHub.remotehub'
-        'Gruntfuggly.todo-tree'
-        'mechatroner.rainbow-csv'
         'ms-dotnettools.vscode-dotnet-runtime'
         'ms-vscode-remote.remote-ssh'
         'ms-vscode-remote.remote-ssh-edit'
         'ms-vscode-remote.remote-wsl'
         'ms-vscode.remote-explorer'
         'ms-vscode.remote-repositories'
-        'redhat.vscode-yaml'
-        'usernamehw.errorlens'
     )
     $present = @(code --list-extensions)
     foreach ($extension in $extensions) {

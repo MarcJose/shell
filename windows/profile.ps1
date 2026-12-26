@@ -40,7 +40,7 @@ if ($Host.Name -eq 'ConsoleHost' -and (Get-Module -ListAvailable -Name PSReadLin
     Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
     Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
     Set-PSReadLineOption -HistoryNoDuplicates
-    if ($PSVersionTable.PSVersion.Major -ge 7) {
+    if (-not [Console]::IsOutputRedirected -and $PSVersionTable.PSVersion.Major -ge 7) {
         Set-PSReadLineOption -PredictionSource History -PredictionViewStyle ListView
     }
 }
@@ -343,6 +343,14 @@ if (Test-Path -LiteralPath $ProfileLocal) {
     . $ProfileLocal
 }
 
+# One-shot calls (powershell -Command ..., also from sshd) end here: any output
+# would break scp and sftp to this machine.
+$startArgs = [Environment]::GetCommandLineArgs()
+if (($startArgs -match '^[-/](c|command|f|file|e|ec|encodedcommand|noni\w*)$') -and -not ($startArgs -match '^[-/]noe\w*$')) {
+    Remove-Variable startArgs, candidate -ErrorAction SilentlyContinue
+    return
+}
+
 # Once per boot, look for a new signed release in the background
 # (windows\update.ps1). Show the result of the last run here.
 $noticeFile = Join-Path $DotfilesStateDir 'notice'
@@ -365,7 +373,7 @@ if ($DotfilesAutoUpdate) {
         Start-Job -Name dotfiles-update -ScriptBlock { & $using:updateScript -Auto } | Out-Null
     }
 }
-Remove-Variable noticeFile, bootFile, uptimeMs, bootedAt, updateScript, candidate -ErrorAction SilentlyContinue
+Remove-Variable startArgs, noticeFile, bootFile, uptimeMs, bootedAt, updateScript, candidate -ErrorAction SilentlyContinue
 
 if ($DotfilesWelcome -and $global:DotfilesIsAdmin) {
     Write-Host 'Running with administrator privileges' -ForegroundColor Red
