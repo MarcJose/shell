@@ -62,9 +62,16 @@ Machine-specific settings go into `~/.profile.local`, `~/.zshenv.local` or
 #### Migrating from the old copies
 
 Earlier versions were downloaded with `wget` from `archlinux/`, `ubuntu/` and
-`wsl-ubuntu/` and updated themselves from `main`. Those directories are gone;
-the old updater simply stops finding files. Install once as shown above, then
-move anything personal from the backup into the `*.local` files.
+`wsl-ubuntu/` and updated themselves from `main` once per boot. They switch on
+their own: the old updater fetches `<os>/.zshrc`, now a link to
+[`linux/migrate.zsh`](linux/migrate.zsh). The next terminal clones the
+repository to `~/.local/share/dotfiles`, changes to the newest signed release
+and links the new files. If that fails (offline, no release yet), the shell
+starts with the old `~/.profile` and the next one tries again.
+
+`~/.zshrc.local`, `~/.profile.local` and the history stay in use, replaced
+files go to `~/.local/state/dotfiles/backup/<date>/`. The old updater clones
+over SSH: without a GitHub SSH key it never ran, install once as shown above.
 
 ### Ubuntu 26.04 / WSL: full machine setup
 
@@ -188,8 +195,14 @@ next to `$PROFILE`; `$DotfilesWelcome = $false` and
 update check.
 
 Scoop and Chocolatey are no longer used; uninstall them if you do not need
-them otherwise. Machines with the old self-updating profile show how to
-switch on their next start.
+them otherwise.
+
+Machines with the old self-updating profile switch on their own: it downloads
+[`windows/Microsoft.PowerShell_profile.ps1`](windows/Microsoft.PowerShell_profile.ps1),
+which clones the repository to `~\.dotfiles`, changes to the newest signed
+release and writes the loader in the next normal (not elevated) window. It
+needs Git and GnuPG and tries again in the next window if something fails. The
+`*.local.ps1` files stay in use, the old profiles are backed up.
 
 #### Testing the Windows setup
 
