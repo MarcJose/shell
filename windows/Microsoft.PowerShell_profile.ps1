@@ -13,8 +13,15 @@ function Invoke-DotfilesMigration {
     $ErrorActionPreference = 'Stop'
     $clone = Join-Path $HOME '.dotfiles'
     $newProfile = Join-Path $clone 'windows\profile.ps1'
-    # Only exists in a clone that this function made and did not finish.
-    $marker = Join-Path $clone '.git\dotfiles-migration'
+    $profileFile = $PSCommandPath
+    # Only exists while a clone made by this function is not verified yet. Outside
+    # the clone, so that a half deleted one never passes for the user's own.
+    $marker = Join-Path $env:LOCALAPPDATA 'dotfiles\migration-unverified'
+    function Remove-UnverifiedClone {
+        if (-not (Test-Path -LiteralPath $marker)) { return }
+        if (Test-Path -LiteralPath $clone) { Remove-Item -LiteralPath $clone -Recurse -Force -ErrorAction Stop }
+        Remove-Item -LiteralPath $marker -Force
+    }
 
     # A clone made in an elevated window belongs to the Administrators group and
     # git refuses it later in normal windows.
@@ -42,7 +49,7 @@ function Invoke-DotfilesMigration {
         try { $owned = $mutex.WaitOne(120000) } catch [Threading.AbandonedMutexException] { $owned = $true }
         if (-not $owned) { return $false }
 
-        if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $clone -Recurse -Force }
+        Remove-UnverifiedClone
         if (Test-Path -LiteralPath $clone) {
             if (-not (Test-Path -LiteralPath $newProfile)) {
                 Write-Warning "Dotfiles: $clone is not a clone of this repository, cannot switch to the new profile."
@@ -59,20 +66,23 @@ function Invoke-DotfilesMigration {
         if ((Invoke-MigrationGit -c credential.interactive=never clone --quiet https://github.com/MarcJose/shell.git $temp) -ne 0) {
             throw 'git clone failed (offline?)'
         }
-        New-Item -ItemType File -Path (Join-Path $temp '.git\dotfiles-migration') | Out-Null
+        New-Item -ItemType Directory -Path (Split-Path -Parent $marker) -Force | Out-Null
+        New-Item -ItemType File -Path $marker -Force | Out-Null
         Move-Item -LiteralPath $temp -Destination $clone
 
         # Verifies the signature, checks out the release and runs install.ps1.
         & (Join-Path $clone 'windows\update.ps1') -First | Out-Null
-        # Also returns without a release or network. The clone is then still on
-        # the branch and would never get updates, so it goes away again.
-        if ((Invoke-MigrationGit -C $clone symbolic-ref -q HEAD) -eq 0) { throw 'no valid signed release found' }
+        # install.ps1 only runs after a valid signature, so the loader in place of
+        # this file is the proof. Without a release or network update.ps1 returns
+        # normally too; the unverified clone then goes away again.
+        if ([IO.File]::ReadAllText($profileFile) -notmatch '^\s*# dotfiles-loader') { throw 'no valid signed release found' }
         Remove-Item -LiteralPath $marker -Force
         Write-Host "[dotfiles] Done. Old profiles: $(Join-Path $env:LOCALAPPDATA 'dotfiles\backup')" -ForegroundColor Yellow
         return $true
     } catch {
         Write-Warning "Dotfiles: switch to the new profile postponed, the next window tries again: $($_.Exception.Message)"
-        if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $clone -Recurse -Force -ErrorAction SilentlyContinue }
+        # If a file is locked, the marker stays and the next window deletes the rest.
+        try { Remove-UnverifiedClone } catch { Write-Verbose "$_" }
         return $false
     } finally {
         if ($owned) { $mutex.ReleaseMutex() }

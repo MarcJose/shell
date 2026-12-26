@@ -23,8 +23,9 @@ __dotfiles_migrate() {
     local dir="${XDG_DATA_HOME:-${HOME}/.local/share}/dotfiles"
     local state="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles"
     local log="${state}/migrate.log" cmd lock
-    # Liegt nur in einem Klon, den diese Funktion angelegt und nicht beendet hat.
-    local marker="${dir}/.git/dotfiles-migration"
+    # Gibt es nur, solange ein Klon von dieser Funktion noch ungeprueft ist. Liegt
+    # ausserhalb, damit ein halb geloeschter Klon nie als eigener des Benutzers gilt.
+    local marker="${state}/migration-unverified"
 
     for cmd in git gpg flock timeout; do
         if (( ! ${+commands[${cmd}]} )); then
@@ -44,7 +45,9 @@ __dotfiles_migrate() {
         # Schon erledigt, waehrend diese Shell gewartet hat.
         __dotfiles_migrated && return 0
 
-        [[ -e "${marker}" ]] && rm -rf -- "${dir}"
+        if [[ -e "${marker}" ]]; then
+            rm -rf -- "${dir}" && rm -f -- "${marker}" || return 1
+        fi
         if [[ -e "${dir}" ]]; then
             # Eigener Klon: nur verlinken, Branch und Aenderungen bleiben.
             if [[ ! -x "${dir}/linux/install.sh" ]]; then
@@ -56,16 +59,19 @@ __dotfiles_migrate() {
             print -r -- '[dotfiles] Einmalige Umstellung auf die neue Version ...'
             rm -rf -- "${dir}.new"
             GIT_TERMINAL_PROMPT=0 timeout 120 git clone --quiet "${repo}" "${dir}.new" > "${log}" 2>&1 {lock}>&- \
-                && touch -- "${dir}.new/.git/dotfiles-migration" \
+                && touch -- "${marker}" \
                 && mv -- "${dir}.new" "${dir}" \
                 && "${dir}/linux/update.sh" --first >> "${log}" 2>&1 {lock}>&-
-            # update.sh endet auch ohne Netz oder Release mit 0; dann steht der
-            # Klon noch auf dem Branch, bekaeme nie Updates und muss wieder weg.
-            if ! __dotfiles_migrated || git -C "${dir}" symbolic-ref -q HEAD > /dev/null; then
-                rm -rf -- "${dir}.new"
-                [[ -e "${marker}" ]] && rm -rf -- "${dir}"
-            else
+            # update.sh verlinkt erst nach gepruefter Signatur, der Link ist also der
+            # Nachweis. Ohne Netz oder Release endet es ebenfalls mit 0, der Klon
+            # bliebe dann ungeprueft auf dem Branch und muss wieder weg.
+            if __dotfiles_migrated; then
                 rm -f -- "${marker}"
+            else
+                rm -rf -- "${dir}.new"
+                if [[ -e "${marker}" ]]; then
+                    rm -rf -- "${dir}" && rm -f -- "${marker}"
+                fi
             fi
         fi
 
