@@ -33,13 +33,6 @@ properties:
         id: Microsoft.WindowsTerminal
         source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: font-jetbrainsmono
-      directives:
-        description: JetBrains Mono Nerd Font
-      settings:
-        id: DEVCOM.JetBrainsMonoNerdFont
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: fzf
       directives:
         description: fzf (PSFzf in the profile uses it)
@@ -148,49 +141,14 @@ properties:
       settings:
         id: Microsoft.VCRedist.2015+.x64
         source: winget
-    # - resource: Microsoft.WinGet.DSC/WinGetPackage
-    #   id: docker-desktop
-    #   directives:
-    #     description: Docker Desktop (conflicts with Docker Engine inside WSL)
-    #   settings:
-    #     id: Docker.DockerDesktop
-    #     source: winget
 
     #--- Tools and apps ----------------------------------------------------------
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: 7zip
-      directives:
-        description: 7-Zip
-      settings:
-        id: 7zip.7zip
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: notepadplusplus
-      directives:
-        description: Notepad++
-      settings:
-        id: Notepad++.Notepad++
-        source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: powertoys
       directives:
         description: PowerToys
       settings:
         id: Microsoft.PowerToys
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: firefox
-      directives:
-        description: Firefox
-      settings:
-        id: Mozilla.Firefox
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: chromium
-      directives:
-        description: Chromium (registers itself as browser; no registry tweaks needed)
-      settings:
-        id: Hibbiki.Chromium
         source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: vlc
@@ -205,11 +163,4 @@ properties:
         description: Adobe Acrobat Reader
       settings:
         id: Adobe.Acrobat.Reader.64-bit
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: exclaimer
-      directives:
-        description: Exclaimer Cloud Signature Update Agent (work)
-      settings:
-        id: Exclaimer.CloudSignatureUpdateAgent
         source: winget

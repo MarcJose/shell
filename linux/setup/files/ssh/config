@@ -7,38 +7,31 @@
 Host i-* mi-*
   ProxyCommand sh -c "aws ssm start-session --target %h --document-name AWS-StartSSHSession --parameters 'portNumber=%p'"
 
-Host bitbucket.org
-  HostName                    bitbucket.org
-  #IdentityFile                ~/.ssh/id_bitbucket
-
-# Azure DevOps: Host ssh.dev.azure.com, accepts RSA keys
-Host ssh.dev.azure.com
-  HostName                    ssh.dev.azure.com
-  #IdentityFile                ~/.ssh/id_azure
-
 Host github.com
-  HostName                    github.com
-  #IdentityFile                ~/.ssh/id_github
+  # Test with: ssh -T git@github.com
+  User                        git
+  IdentityFile                ~/.ssh/id_ecdsa_521
 
 Host gitlab.com
-  HostName                    gitlab.com
-  #IdentityFile                ~/.ssh/id_gitlab
+  # Test with: ssh -T git@gitlab.com
+  User                        git
+  IdentityFile                ~/.ssh/id_ecdsa_521
 
 Host *
-  PreferredAuthentications    publickey
   AddKeysToAgent              yes
-  PasswordAuthentication      no
+  CASignatureAlgorithms       sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  Ciphers                     aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
   ControlMaster               auto
-  # Below ~/.ssh instead of /tmp: not guessable, not writable by others
-  ControlPath                 ~/.ssh/cm-%C
-  ControlPersist              10m
-  ServerAliveInterval         30
-  ServerAliveCountMax         10
+  ControlPath                 ~/.ssh/cm/%C
+  HostbasedAcceptedAlgorithms ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  HostKeyAlgorithms           ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  IdentityAgent               /run/user/1000/ssh-agent.socket
+  IdentitiesOnly              yes
+  KexAlgorithms               mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group18-sha512,diffie-hellman-group16-sha512,diffie-hellman-group-exchange-sha256
+  MACs                        hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
+  PasswordAuthentication      no
+  PreferredAuthentications    publickey,keyboard-interactive
+  PubkeyAcceptedAlgorithms    ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
   RequiredRSASize             3072
-  KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group18-sha512,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512
-  Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-gcm@openssh.com,aes128-ctr
-  MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
-  HostKeyAlgorithms sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
-  CASignatureAlgorithms sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
-  HostbasedAcceptedAlgorithms sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
-  PubkeyAcceptedAlgorithms sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  ServerAliveCountMax         10
+  ServerAliveInterval         30
