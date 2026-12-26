@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 #==============================================================================
-# Git-Hilfsfunktionen
+# Git helper functions
 #==============================================================================
 
 __git_require_repo() {
@@ -10,7 +10,7 @@ __git_require_repo() {
     fi
 }
 
-# Geaenderte und neue Dateien auswaehlen und stagen.
+# Choose changed and new files and stage them.
 git_add() {
     __git_require_repo || return
     git ls-files -m -o --exclude-standard \
@@ -18,7 +18,7 @@ git_add() {
         | xargs -r git add --
 }
 
-# .gitignore-Vorlage von gitignore.io (Toptal) holen.
+# Get a .gitignore template from gitignore.io (Toptal).
 gitignore() {
     local api='https://www.toptal.com/developers/gitignore/api'
     if [ -z "${1:-}" ] || [ "$1" = '-h' ] || [ "$1" = '--help' ]; then
@@ -31,7 +31,7 @@ gitignore() {
     curl -fsSL --write-out '\n' "${api}/$*"
 }
 
-# Fuer jeden Remote-Branch einen lokalen Tracking-Branch anlegen, dann alles holen.
+# Create a local tracking branch for each remote branch, then fetch everything.
 git_pull_all() {
     __git_require_repo || return
     local remote
@@ -44,7 +44,7 @@ git_pull_all() {
     git pull --all
 }
 
-# Lokale Branches ohne Upstream oder mit geloeschtem Upstream aufraeumen.
+# Clean up local branches without an upstream or with a deleted one.
 git_prune_all() {
     __git_require_repo || return
     echo 'Fetching latest information from remote...'
@@ -89,7 +89,7 @@ git_prune_all() {
     done
 }
 
-# Branch per fzf wechseln; bei lokalen Aenderungen vorher fragen.
+# Switch the branch with fzf; asks first if there are local changes.
 git_switch() {
     __git_require_repo || return
     local stashed=false choice branch
@@ -128,7 +128,7 @@ git_switch() {
     fi
 }
 
-# Commit nach Conventional Commits: https://www.conventionalcommits.org/
+# Commit in the form of Conventional Commits: https://www.conventionalcommits.org/
 git_commit() {
     __git_require_repo || return
     if git diff --cached --quiet; then
@@ -176,7 +176,7 @@ revert     │ Reverts - Reverts a previous commit"
     fi
 }
 
-# Branch nach Schema <typ>/<ticket>-<beschreibung> anlegen.
+# Create a branch named <type>/<ticket>-<description>.
 git_branch() {
     __git_require_repo || return
 

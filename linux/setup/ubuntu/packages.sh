@@ -1,11 +1,11 @@
 # shellcheck shell=bash
-# Entwicklungs- und Systempakete aus packages/dev.txt
+# Development and system packages from packages/dev.txt
 #------------------------------------------------------------------------------
 mapfile -t dev_packages < <(read_package_list dev.txt)
-# Unter WSL sinnlos: Kernelwerkzeuge des Hosts. Nativ nuetzlich.
+# No use on WSL: kernel tools of the host. Useful on a native system.
 [[ "${IS_WSL}" == true ]] || dev_packages+=(linux-tools-generic)
-# debsecan und logwatch ziehen Postfix mit; ohne Vorgabe nimmt es Mail aus dem
-# ganzen Netz an. Eine vorhandene Installation bleibt, wie sie ist.
+# debsecan and logwatch bring in Postfix, which accepts mail from the whole network
+# unless told otherwise. An existing installation stays as it is.
 if ! dpkg -s postfix >/dev/null 2>&1; then
     echo 'postfix postfix/main_mailer_type select Local only' | sudo debconf-set-selections
 fi

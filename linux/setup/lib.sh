@@ -1,17 +1,17 @@
 # shellcheck shell=bash
 #==============================================================================
-# Gemeinsame Funktionen fuer die Setup-Module
+# Shared functions of the setup modules
 #==============================================================================
-# Jede Funktion ist wiederholbar: Sie aendert nur, was noch nicht stimmt, und
-# sagt, was sie getan hat.
+# Every function can run again: it changes only what is not right yet, and says what
+# it did.
 
-# Ausgabe ----------------------------------------------------------------------
+# Output -----------------------------------------------------------------------
 log()  { printf '\e[1;34m==>\e[0m %s\n' "$*"; }
 info() { printf '    %s\n' "$*"; }
 warn() { printf '\e[1;33mWARN:\e[0m %s\n' "$*" >&2; WARNINGS+=("$*"); }
-die()  { printf '\e[1;31mFEHLER:\e[0m %s\n' "$*" >&2; exit 1; }
+die()  { printf '\e[1;31mERROR:\e[0m %s\n' "$*" >&2; exit 1; }
 
-# Ja/Nein-Frage. Mit --yes gilt die Vorgabe (zweites Argument, Standard: nein).
+# Yes/no question. With --yes the default counts (second argument, else no).
 confirm() {
     local question="$1" default="${2:-n}" answer
     if [[ "${ASSUME_YES}" == true ]]; then
@@ -29,15 +29,15 @@ confirm() {
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
-# Laeuft systemd als PID 1? (Unter WSL erst nach systemd=true und Neustart.)
+# Does systemd run as PID 1? (On WSL only after systemd=true and a restart.)
 have_systemd() { [[ -d /run/systemd/system ]]; }
 
-# Dateien ----------------------------------------------------------------------
-# Datei (aus stdin) nur schreiben, wenn sich der Inhalt aendert. Ziele unter
-# $HOME schreibt der Benutzer selbst, alles andere root (ueber sudo).
-# FILE_CHANGED sagt danach, ob geschrieben wurde (fuer die Module).
+# Files ------------------------------------------------------------------------
+# Write a file (from stdin) only if its content changes. The user writes targets below
+# $HOME, root writes everything else (through sudo). FILE_CHANGED then tells the
+# modules whether it was written.
 # shellcheck disable=SC2034
-#   write_file <ziel> [modus] [besitzer:gruppe]
+#   write_file <target> [mode] [owner:group]
 write_file() {
     local target="$1" mode="${2:-0644}" owner="${3:-}" tmp
     FILE_CHANGED=false
@@ -53,35 +53,35 @@ write_file() {
     "${cmd[@]}" "${tmp}" "${target}"
     rm -f "${tmp}"
     FILE_CHANGED=true
-    info "geschrieben: ${target}"
+    info "written: ${target}"
 }
 
-# Wie write_file, aber eine vorhandene Datei bleibt unangetastet (Benutzer-
-# Konfigurationen, die man danach selbst pflegt).
+# Like write_file, but an existing file stays as it is (user configuration that is
+# maintained by hand from then on).
 write_file_once() {
     local target="$1"
     if [[ -e "${target}" ]]; then
-        # shellcheck disable=SC2034  # wird von den Modulen gelesen
+        # shellcheck disable=SC2034  # read by the modules
         FILE_CHANGED=false
         cat > /dev/null
-        info "vorhanden, unveraendert: ${target}"
+        info "exists, unchanged: ${target}"
         return 0
     fi
     write_file "$@"
 }
 
-# Datei aus linux/setup/files/ kopieren (siehe write_file / write_file_once).
+# Copy a file from linux/setup/files/ (see write_file and write_file_once).
 install_file()      { write_file "$2" "${3:-0644}" "${4:-}" < "${SETUP_FILES}/$1"; }
 install_file_once() { write_file_once "$2" "${3:-0644}" "${4:-}" < "${SETUP_FILES}/$1"; }
 
-# Schluessel in einer INI-Datei setzen (Abschnitt anlegen, wenn er fehlt).
-# Andere Schluessel und Kommentare bleiben erhalten.
-#   ini_set <datei> <abschnitt> <schluessel> <wert>
+# Set a key in an INI file (the section is added if it is missing). Other keys and
+# comments stay.
+#   ini_set <file> <section> <key> <value>
 ini_set() {
     local file="$1" section="$2" key="$3" value="$4" current=''
     [[ -f "${file}" ]] && current="$(cat "${file}")"
-    # Leerzeilen am Abschnittsende werden zurueckgehalten, damit ein neuer
-    # Schluessel direkt unter den letzten des Abschnitts kommt.
+    # Blank lines at the end of a section are held back, so that a new key comes right
+    # below the last one of the section.
     printf '%s\n' "${current}" | awk -v s="${section}" -v k="${key}" -v v="${value}" '
         function emit() { if (!done) { print k " = " v; done = 1 } }
         function flush() { for (; blanks > 0; blanks--) print "" }
@@ -101,24 +101,23 @@ ini_set() {
         }' | sed '/./,$!d' | write_file "${file}" 0644
 }
 
-# Paketquellen und Pakete ------------------------------------------------------
+# Package sources and packages -------------------------------------------------
 apt_get() {
     sudo DEBIAN_FRONTEND="${DEBIAN_FRONTEND:-noninteractive}" apt-get -y -q \
         -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
 }
 
-# Paketquelle im deb822-Format mit eigenem Schluessel anlegen.
-#   apt_repo <name> <schluessel-url> <uris> <suites> [components] [architectures]
-# Der Schluessel landet unter /etc/apt/keyrings/<name>.asc (ASCII oder binaer,
-# beides versteht apt).
+# Add a package source in the deb822 format with a key of its own.
+#   apt_repo <name> <key-url> <uris> <suites> [components] [architectures]
+# The key goes to /etc/apt/keyrings/<name>.asc (ASCII or binary, apt reads both).
 apt_repo() {
     local name="$1" key_url="$2" uris="$3" suites="$4" components="${5-main}" arch="${6:-$(dpkg --print-architecture)}"
     local keyring="/etc/apt/keyrings/${name}.asc" tmp
     tmp="$(mktemp)"
-    curl -fsSL --retry 3 "${key_url}" -o "${tmp}" || { rm -f "${tmp}"; die "Schluessel fuer ${name} nicht ladbar: ${key_url}"; }
+    curl -fsSL --retry 3 "${key_url}" -o "${tmp}" || { rm -f "${tmp}"; die "Cannot download the key of ${name}: ${key_url}"; }
     if ! cmp -s "${tmp}" "${keyring}" 2>/dev/null; then
         sudo install -D -m 0644 "${tmp}" "${keyring}"
-        info "Schluessel: ${keyring}"
+        info "key: ${keyring}"
     fi
     rm -f "${tmp}"
 
@@ -131,16 +130,16 @@ apt_repo() {
         printf 'Signed-By: %s\n' "${keyring}"
     } | write_file "/etc/apt/sources.list.d/${name}.sources" 0644
 
-    # Alter Eintrag aus dem frueheren setup.sh im .list-Format
+    # Old entry in the .list format from the former setup.sh
     if [[ -e "/etc/apt/sources.list.d/${name}.list" ]]; then
         sudo rm -f -- "/etc/apt/sources.list.d/${name}.list"
-        info "entfernt: /etc/apt/sources.list.d/${name}.list"
+        info "removed: /etc/apt/sources.list.d/${name}.list"
     fi
 }
 
-# Nur Pakete installieren, die es in den Quellen gibt; fehlende melden statt
-# den ganzen Lauf abzubrechen (Namen aendern sich zwischen Releases).
-#   apt_install_available <paket>...
+# Install only packages that the sources have, and report missing ones instead of
+# stopping the whole run (names change between releases).
+#   apt_install_available <package>...
 apt_install_available() {
     local available missing=() wanted=() pkg
     available="$(apt-cache pkgnames)"
@@ -151,26 +150,26 @@ apt_install_available() {
             missing+=("${pkg}")
         fi
     done
-    (( ${#missing[@]} == 0 )) || warn "Nicht in den Paketquellen, uebersprungen: ${missing[*]}"
+    (( ${#missing[@]} == 0 )) || warn "Not in the package sources, skipped: ${missing[*]}"
     (( ${#wanted[@]} == 0 )) || apt_get install "${wanted[@]}"
 }
 
-# Paketliste aus linux/setup/packages/<datei> lesen (Kommentare mit #).
+# Read a package list from linux/setup/packages/<file> (comments with #).
 read_package_list() {
     sed -e 's/#.*//' -e 's/[[:space:]]\+/\n/g' "${SETUP_DIR}/packages/$1" | sed '/^$/d'
 }
 
 # Downloads --------------------------------------------------------------------
-# Datei laden und gegen eine SHA256-Summe pruefen.
-#   download_verified <url> <ziel> <sha256>
+# Download a file and check it against a SHA256 checksum.
+#   download_verified <url> <target> <sha256>
 download_verified() {
     local url="$1" target="$2" sha="$3"
     curl -fsSL --retry 3 "${url}" -o "${target}"
     printf '%s  %s\n' "${sha}" "${target}" | sha256sum -c --quiet - \
-        || die "Pruefsumme stimmt nicht: ${url}"
+        || die "Wrong checksum: ${url}"
 }
 
-# Neuestes Release-Tag eines GitHub-Repositories (owner/name).
+# Newest release tag of a GitHub repository (owner/name).
 github_latest_tag() {
     curl -fsSL --retry 3 "https://api.github.com/repos/$1/releases/latest" \
         | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1

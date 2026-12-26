@@ -10,7 +10,7 @@ term screen-256color
 #termcapinfo xterm 'Co#256:AB=\E[48;5;%dm:AF=\E[38;5;%dm'
 #defbce on
 
-# Statusbar
+# Status bar
 backtick 1 5 5 true
 hardstatus string "screen (%n: %t)"
 caption string "%{= kw}%-Lw%{= kG}%{+b}[%n %t]%{-b}%{= kw}%+Lw%1`"

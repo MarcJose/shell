@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# Herstellerquellen (deb822, Schluessel unter /etc/apt/keyrings)
+# Vendor sources (deb822, keys in /etc/apt/keyrings)
 #------------------------------------------------------------------------------
-# Kubernetes-Kanal; jeder Minor-Stand hat eine eigene Quelle.
+# Kubernetes channel; every minor version has a source of its own.
 K8S_MINOR="${K8S_MINOR:-1.37}"
 
 sudo install -d -m 0755 /etc/apt/keyrings
@@ -18,20 +18,20 @@ apt_repo opentofu \
 apt_repo trivy \
     https://aquasecurity.github.io/trivy-repo/deb/public.key \
     https://aquasecurity.github.io/trivy-repo/deb generic main
-# Flache Quelle: Suite "/" und keine Komponenten.
+# Flat source: suite "/" and no components.
 apt_repo kubernetes \
     "https://pkgs.k8s.io/core:/stable:/v${K8S_MINOR}/deb/Release.key" \
     "https://pkgs.k8s.io/core:/stable:/v${K8S_MINOR}/deb/" / ''
 
-# Reste aus dem alten setup.sh: Schluessel unter /usr/share/keyrings und die
-# unsignierte IBM-Quelle ([trusted=yes]); IBM kommt jetzt als geprueftes .deb.
+# Leftovers of the old setup.sh: keys in /usr/share/keyrings and the unsigned IBM
+# source ([trusted=yes]); IBM now comes as a verified .deb.
 for old in /usr/share/keyrings/hashicorp-archive-keyring.gpg /usr/share/keyrings/trivy.gpg \
            /etc/apt/keyrings/opentofu.gpg /etc/apt/keyrings/opentofu-repo.gpg \
            /etc/apt/keyrings/kubernetes-apt-keyring.gpg \
            /etc/apt/sources.list.d/ibmi-acs.list; do
     if [[ -e "${old}" ]]; then
         sudo rm -f -- "${old}"
-        info "entfernt: ${old}"
+        info "removed: ${old}"
     fi
 done
 unset old

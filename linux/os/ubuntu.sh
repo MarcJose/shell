@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 #==============================================================================
-# Ubuntu 26.04: apt (und snap, falls vorhanden)
+# Ubuntu 26.04: apt (and snap, if installed)
 #==============================================================================
-# ${Package} ist ein dpkg-query-Feld, keine Shell-Variable.
+# ${Package} is a field of dpkg-query, not a shell variable.
 # shellcheck disable=SC2154
 
 alias autoremove='sudo apt autoremove --purge'
@@ -10,7 +10,7 @@ alias aptclean='sudo apt-get clean'
 alias updates='apt list --upgradable 2>/dev/null'
 alias update='sudo apt update && sudo apt full-upgrade; sudo apt-get -f install; { command -v snap >/dev/null 2>&1 && sudo snap refresh; true; }; sudo updatedb'
 alias upgrade='update && aptclean && autoremove'
-# Welche Dateien kommen aus welchem Paket (Paket apt-file)
+# Which files belong to which package (package apt-file)
 alias whatprovides='apt-file search'
 alias newconf='sudo find /etc -type f \( -name "*.dpkg-new" -o -name "*.dpkg-dist" -o -name "*.ucf-dist" \)'
 

@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 #==============================================================================
-# AWS und Terraform/OpenTofu
+# AWS and Terraform/OpenTofu
 #==============================================================================
 
 #------------------------------------------------------------------------------
 # AWS
 #------------------------------------------------------------------------------
-# Profil aus der AWS-Config waehlen und als AWS_PROFILE setzen.
+# Choose a profile from the AWS config and set it as AWS_PROFILE.
 aws_profile() {
     local config_file="${AWS_CONFIG_FILE:-${HOME}/.aws/config}" profile
     if [ ! -f "${config_file}" ]; then
@@ -20,7 +20,7 @@ aws_profile() {
     fi
 }
 
-# EC2-Instanz waehlen und per SSM verbinden.
+# Choose an EC2 instance and connect through SSM.
 aws_ec2_connect() {
     local tool instance
     for tool in aws fzf session-manager-plugin; do
@@ -32,7 +32,7 @@ aws_ec2_connect() {
     [ -n "${AWS_PROFILE:-}" ] || aws_profile || return
 
     echo 'Fetching EC2 instances...'
-    # Backticks sind JMESPath-Literale, keine Befehlsersetzung.
+    # Backticks are JMESPath literals, not command substitution.
     # shellcheck disable=SC2016
     instance=$(aws ec2 describe-instances \
         --filters 'Name=instance-state-name,Values=pending,running,stopping,stopped' \
@@ -56,7 +56,7 @@ aws_ec2_connect() {
 #------------------------------------------------------------------------------
 # Terraform / OpenTofu
 #------------------------------------------------------------------------------
-# Plaene heissen tfplan_<workspace>_<zeit> bzw. tfdestroy_<workspace>_<zeit>.
+# Plans are called tfplan_<workspace>_<time> or tfdestroy_<workspace>_<time>.
 __tf() {
     if command -v terraform >/dev/null 2>&1; then
         terraform "$@"
@@ -79,7 +79,7 @@ tf_workspace() {
     __tf workspace select "${workspace}"
 }
 
-# Ressourcen im State durchsehen (lokaler oder entfernter State).
+# Look through the resources in the state (local or remote).
 tf_state_view() {
     __tf_require_init || return
     __tf state list | fzf --preview "$(command -v terraform || command -v tofu) state show {}"
@@ -116,7 +116,7 @@ tf_plan_view() {
     __tf show "${plan}" | less
 }
 
-# Neuesten Plan anwenden.
+# Apply the newest plan.
 tf_apply() {
     local latest_plan
     latest_plan=$(find . -maxdepth 1 -type f -name 'tfplan_*' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d ' ' -f 2-)
@@ -128,7 +128,7 @@ tf_apply() {
     __confirm 'Apply this plan?' && __tf apply "${latest_plan}"
 }
 
-# Destroy mit mehrfacher Bestaetigung, bei "prod" noch einmal extra.
+# Destroy after several confirmations, and one more for "prod".
 tf_destroy() {
     __tf_require_init || return
     local workspace confirmation destroy_plan

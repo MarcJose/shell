@@ -6,11 +6,11 @@
 alias autoremove='pacman -Qdtq | sudo pacman -Rns -'
 alias pacclean='sudo paccache -rk 2'
 alias updates='checkupdates 2>/dev/null || pacman -Qu'
-# Laendercode ueber HTTPS ermitteln, sonst Deutschland.
+# Find out the country code over HTTPS, otherwise Germany.
 alias mirror-update='sudo reflector --latest 5 --country "$(curl -fsS --max-time 3 https://ipapi.co/country_code 2>/dev/null || echo DE)" --age 12 --protocol https --sort rate --threads "$(nproc)" --save /etc/pacman.d/mirrorlist'
 alias update='sudo pacman -Syu && { command -v yay >/dev/null 2>&1 && yay -Sua; true; } && sudo updatedb && sudo pkgfile --update'
 alias upgrade='mirror-update && update && pacclean && autoremove'
-# Neue und gesicherte Konfigurationsdateien nach Updates
+# New and saved configuration files after updates
 alias newconf='sudo find /etc -type f \( -name "*.pacnew" -o -name "*.pacsave" \)'
 alias whatprovides='pkgfile --search'
 alias build='namcap PKGBUILD && makepkg --printsrcinfo > .SRCINFO && makepkg -si'
@@ -20,9 +20,9 @@ alias finstall='sudo pacman -Fy; pacman -Slq | fzf --multi --preview "pacman -Si
 alias fremove='pacman -Qq | fzf --multi --preview "pacman -Qi {}" | xargs -ro sudo pacman -Rns'
 alias funinstall='fremove'
 
-# LibreOffice mit der System-Freetype starten (alter Darstellungsfehler).
+# Start LibreOffice with the system's Freetype (old rendering bug).
 alias libreoffice='LD_PRELOAD=/usr/lib/libfreetype.so libreoffice'
 
-# thefuck: nur unter Arch, dort ist das Paket fuer aktuelles Python gepatcht.
+# thefuck: only on Arch, where the package is patched for a current Python.
 command -v thefuck >/dev/null 2>&1 && eval "$(thefuck --alias dammit)"
 true

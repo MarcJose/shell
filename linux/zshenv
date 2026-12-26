@@ -1,14 +1,13 @@
 #==============================================================================
-# ~/.zshenv: wird von jeder zsh gelesen, auch von Skripten
+# ~/.zshenv: read by every zsh, including scripts
 #==============================================================================
-# Haelt sich bewusst klein. Holt die Umgebung aus ~/.profile, denn eine
-# zsh als Login-Shell liest ~/.profile nicht von selbst. Die Datei setzt
-# DOTFILES_PROFILE_LOADED; Kindprozesse erben die Umgebung und ueberspringen
-# sie dann.
+# Small on purpose. Gets the environment from ~/.profile, as zsh does not read that
+# file by itself as a login shell. The file sets DOTFILES_PROFILE_LOADED; child
+# processes inherit the environment and skip it.
 #------------------------------------------------------------------------------
 
-# Ubuntu ruft compinit sonst schon in /etc/zsh/zshrc auf, also vor ~/.zshrc.
-# Das muss hier stehen; in ~/.zshrc kaeme es zu spaet.
+# Otherwise Ubuntu calls compinit in /etc/zsh/zshrc, before ~/.zshrc. This has to be
+# here; in ~/.zshrc it would be too late.
 skip_global_compinit=1
 
 if [[ -z "${DOTFILES_PROFILE_LOADED:-}" && -r "${HOME}/.profile" ]]; then

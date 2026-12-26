@@ -1,31 +1,31 @@
 # shellcheck shell=bash
 # Rust, Node.js (nvm), Deno, Bun
 #------------------------------------------------------------------------------
-# Kein Installer darf ~/.zshrc anfassen: das ist ein Link ins Repository.
-# PATH-Eintraege kommen aus linux/profile.
+# No installer may touch ~/.zshrc, which is a link into the repository. The PATH
+# entries come from linux/profile.
 
-#--- Rust (rustup aus apt) ----------------------------------------------------------
+#--- Rust (rustup from apt) --------------------------------------------------------
 if have rustup; then
     rustup toolchain install stable --profile default --component rust-analyzer,rust-src,clippy,rustfmt
     rustup default stable
 else
-    warn 'rustup nicht installiert, Rust uebersprungen.'
+    warn 'rustup is not installed, Rust skipped.'
 fi
 
-#--- Node.js ueber nvm ------------------------------------------------------------
+#--- Node.js through nvm ----------------------------------------------------------
 nvm_tag="$(github_latest_tag nvm-sh/nvm)"
 if [[ -z "${nvm_tag}" ]]; then
-    warn 'nvm: neueste Version nicht ermittelbar, uebersprungen.'
+    warn 'nvm: cannot find out the newest version, skipped.'
 else
     if [[ ! -s "${NVM_DIR}/nvm.sh" ]] || [[ "$(cd "${NVM_DIR}" && git describe --tags 2>/dev/null)" != "${nvm_tag}" ]]; then
-        # Festes Release-Tag statt master; PROFILE=/dev/null haelt den Installer
-        # von den Shell-Dateien fern. Ein gesetztes NVM_DIR muss es schon geben.
+        # A fixed release tag instead of master; PROFILE=/dev/null keeps the installer away
+        # from the shell files. If NVM_DIR is set, it has to exist already.
         mkdir -p "${NVM_DIR}"
         curl -fsSL --retry 3 "https://raw.githubusercontent.com/nvm-sh/nvm/${nvm_tag}/install.sh" \
             | PROFILE=/dev/null NVM_DIR="${NVM_DIR}" bash >/dev/null
         info "nvm ${nvm_tag}"
     fi
-    # nvm ist nicht set -u-fest.
+    # nvm does not work with set -u.
     set +u
     # shellcheck disable=SC1091
     . "${NVM_DIR}/nvm.sh"
@@ -38,7 +38,7 @@ else
 fi
 unset nvm_tag
 
-#--- Deno und Bun aus GitHub-Releases (mit Pruefsumme) ---------------------------------
+#--- Deno and Bun from GitHub releases (with checksum) ---------------------------------
 tc_tmp="$(mktemp -d)"
 case "$(uname -m)" in
     x86_64) deno_target=x86_64-unknown-linux-gnu; bun_target=linux-x64 ;;

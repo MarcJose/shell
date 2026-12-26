@@ -1,16 +1,16 @@
 # shellcheck shell=bash
-# Web-Stack: nginx, PHP-FPM, MariaDB, phpMyAdmin (nur fuer localhost)
+# Web stack: nginx, PHP-FPM, MariaDB, phpMyAdmin (for localhost only)
 #------------------------------------------------------------------------------
-# PHP-Erweiterungen. Seit PHP 8.4 nicht mehr im Kern bzw. kein Paket:
-# imap, pspell, xmlrpc; json ist eingebaut.
+# PHP extensions. No longer part of the core since PHP 8.4, or without a package:
+# imap, pspell, xmlrpc; json is built in.
 php_extensions=(apcu bcmath bz2 cgi cli common curl fpm gd gmp imagick intl ldap mbstring
                 memcached mysql odbc phpdbg readline redis snmp soap sqlite3 sybase tidy xml zip)
 
-# php-fpm zuerst: phpMyAdmin haengt von "libapache2-mod-php | php-fpm" ab und
-# wuerde sonst Apache mitziehen.
+# php-fpm first: phpMyAdmin depends on "libapache2-mod-php | php-fpm" and would bring
+# in Apache otherwise.
 apt_install_available nginx mariadb-server "${php_extensions[@]/#/php-}"
-# Keinen Webserver automatisch konfigurieren (nginx richten wir selbst ein);
-# die Datenbank fuer phpMyAdmin per dbconfig anlegen.
+# Do not configure a web server automatically (nginx is set up below); create the
+# database of phpMyAdmin through dbconfig.
 printf '%s\n' \
     'phpmyadmin phpmyadmin/reconfigure-webserver multiselect' \
     'phpmyadmin phpmyadmin/dbconfig-install boolean true' \
@@ -40,48 +40,48 @@ sed "s#@PHP_FPM_SOCKET@#${php_socket}#" "${SETUP_FILES}/nginx/default.conf" \
     | write_file /etc/nginx/sites-available/default
 [[ "${FILE_CHANGED}" == true ]] && nginx_changed=true
 
-# Startseite: phpinfo() (nur ueber localhost erreichbar).
+# Start page: phpinfo() (reachable through localhost only).
 sudo rm -f /var/www/html/index.html /var/www/html/index.nginx-debian.html
 printf '<?php\nphpinfo();\n' | write_file /var/www/html/index.php 0644 "${SETUP_USER}:www-data"
 [[ -e /var/www/html/phpmyadmin ]] || sudo ln -s /usr/share/phpmyadmin /var/www/html/phpmyadmin
 
-# /var/www/html gehoert dem Benutzer (Entwicklung), nginx liest ueber die Gruppe.
+# /var/www/html belongs to the user (development), nginx reads through the group.
 sudo chown -R "${SETUP_USER}:www-data" /var/www/html
 sudo find /var/www/html -type d -exec chmod 0755 {} + -o -type f -exec chmod 0644 {} +
-# phpMyAdmin bleibt beim Paket (root). Das alte Setup gab es dem Benutzer;
-# dann haette PHP-FPM vom Benutzer aenderbaren Code ausgefuehrt.
+# phpMyAdmin stays with the package (root). The old setup gave it to the user, so
+# PHP-FPM would have run code that the user can change.
 if [[ "$(stat -c %U /usr/share/phpmyadmin 2>/dev/null)" != root ]] && [[ -d /usr/share/phpmyadmin ]]; then
     sudo chown -R root:root /usr/share/phpmyadmin
     sudo chmod -R u=rwX,go=rX /usr/share/phpmyadmin
-    info 'phpMyAdmin-Dateien wieder root zugeordnet.'
+    info 'phpMyAdmin files belong to root again.'
 fi
 
-sudo nginx -t -q || die 'nginx-Konfiguration ungueltig (siehe oben).'
+sudo nginx -t -q || die 'Invalid nginx configuration (see above).'
 
-# Gibt Listener auf Port 80 aus, die nicht nur auf Loopback lauschen.
+# Prints the listeners on port 80 that are not on loopback only.
 port80_public() {
     ss -Hltn 'sport = :80' | awk '$4 !~ /^(127\.|\[::1\])/ { print $4 }'
 }
 
-#--- Dienste --------------------------------------------------------------------
+#--- Services -------------------------------------------------------------------
 if have_systemd; then
     sudo systemctl enable --now nginx.service mariadb.service "php${php_version}-fpm.service" >/dev/null
     [[ "${php_changed}" == true ]] && sudo systemctl restart "php${php_version}-fpm.service"
-    # restart statt reload: Nach der Installation lauscht nginx mit der Seite von
-    # Ubuntu auf 0.0.0.0:80. Ein reload kann 127.0.0.1:80 daneben nicht binden,
-    # scheitert still und laesst den Port im ganzen Netz offen.
-    # Auch ohne neue Dateien pruefen, falls ein frueherer Lauf vorher abbrach.
+    # restart instead of reload: after the installation nginx listens on 0.0.0.0:80 with
+    # Ubuntu's site. A reload cannot bind 127.0.0.1:80 beside it, fails silently and
+    # leaves the port open to the whole network. Also checked without new files, in
+    # case an earlier run stopped before this point.
     if [[ "${nginx_changed}" == true || -n "$(port80_public)" ]]; then
         sudo systemctl restart nginx.service
-        [[ -z "$(port80_public)" ]] || die 'Port 80 ist weiter von aussen erreichbar (ss -ltn).'
+        [[ -z "$(port80_public)" ]] || die 'Port 80 is still reachable from outside (ss -ltn).'
     fi
 else
-    warn 'nginx, MariaDB und PHP-FPM starten erst, wenn systemd laeuft (WSL neu starten).'
+    warn 'nginx, MariaDB and PHP-FPM start only once systemd runs (restart WSL).'
 fi
 
 #--- MariaDB --------------------------------------------------------------------
-# Ubuntu: root meldet sich per unix_socket an, Testdatenbank und anonyme
-# Benutzer gibt es nicht mehr. mariadb-secure-installation ist optional.
+# Ubuntu: root logs in through unix_socket, and the test database and anonymous users
+# are gone. mariadb-secure-installation is optional.
 marker="${XDG_STATE_HOME}/dotfiles/setup-mariadb-secured"
 if [[ ! -e "${marker}" ]] && have_systemd && confirm 'mariadb-secure-installation jetzt ausfuehren?' n; then
     sudo mariadb-secure-installation

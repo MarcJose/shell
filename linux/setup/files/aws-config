@@ -1,4 +1,4 @@
-# Weitere Profile unten anhaengen:
+# Add further profiles below:
 # [profile NAME]
 # region = eu-central-1
 # output = json

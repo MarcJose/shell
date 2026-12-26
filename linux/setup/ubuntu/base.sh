@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# System aktualisieren und Grundwerkzeuge installieren
+# Update the system and install basic tools
 #------------------------------------------------------------------------------
 apt_get update
 apt_get full-upgrade

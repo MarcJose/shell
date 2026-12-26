@@ -1,10 +1,10 @@
 # shellcheck shell=bash
 #==============================================================================
-# fzf: Einstellungen und Hilfsfunktionen
+# fzf: settings and helper functions
 #==============================================================================
-# fd und bat heissen unter Debian/Ubuntu fdfind und batcat. fzf startet
-# FZF_DEFAULT_COMMAND ueber `sh -c`, Aliase helfen dort nicht; deshalb der
-# echte Programmname in einer Variable.
+# fd and bat are called fdfind and batcat on Debian/Ubuntu. fzf starts
+# FZF_DEFAULT_COMMAND through `sh -c`, where aliases do not help; so the real program
+# name is in a variable.
 if command -v fd >/dev/null 2>&1; then
     __fd=fd
 elif command -v fdfind >/dev/null 2>&1; then
@@ -25,7 +25,7 @@ export FZF_COMPLETION_OPTS='--border --info=inline --ansi'
 export FZF_COMPLETION_PATH_OPTS='--walker file,dir,follow,hidden'
 export FZF_COMPLETION_DIR_OPTS='--walker dir,follow,hidden'
 if [ -n "${__fd:-}" ]; then
-    # Eine Zeile: Zeilenumbrueche wuerden in `sh -c` zu getrennten Befehlen.
+    # One line: line breaks would become separate commands in `sh -c`.
     export FZF_DEFAULT_COMMAND="${__fd} --type f --hidden --exclude .git --exclude .git-crypt --exclude .next --exclude .terraform --exclude node_modules --exclude target"
 fi
 export FZF_CTRL_T_OPTS="
@@ -44,7 +44,7 @@ export FZF_CTRL_R_OPTS="
   --color header:italic
   --header 'Search history'"
 
-# Kandidaten fuer **<Tab>: Pfade und Verzeichnisse ueber fd.
+# Candidates for **<Tab>: paths and directories through fd.
 if [ -n "${__fd:-}" ]; then
     _fzf_compgen_path() {
         "${__fd}" --hidden --follow --exclude .git --exclude .git-crypt --exclude .next \
@@ -56,7 +56,7 @@ if [ -n "${__fd:-}" ]; then
     }
 fi
 
-# Vorschau je nach Befehl bei **<Tab>.
+# Preview for each command with **<Tab>.
 _fzf_comprun() {
     local command=$1
     shift
@@ -68,13 +68,13 @@ _fzf_comprun() {
     esac
 }
 
-# In ein Unterverzeichnis springen (versteckte ausgenommen).
+# Jump into a subdirectory (without hidden ones).
 fcd() {
     local directory
     directory=$(find "${1:-.}" -path '*/.*' -prune -o -type d -print 2>/dev/null | fzf +m) && cd "${directory}" || return
 }
 
-# Dateien mit einem Suchbegriff finden und im Editor oeffnen.
+# Find files with a search term and open them in the editor.
 fif() {
     if [ "$#" -eq 0 ]; then
         __error 'Need a string to search for!'
@@ -86,21 +86,21 @@ fif() {
     [ -n "${file}" ] && "${EDITOR:-vim}" "${file}"
 }
 
-# Umgebungsvariable auswaehlen und ihren Wert ausgeben.
+# Choose an environment variable and print its value.
 fenv() {
     local line
     line=$(env | fzf) || return
     printf '%s\n' "${line#*=}"
 }
 
-# Prozesse auswaehlen und beenden (Signal als Argument, Standard 9).
+# Choose processes and end them (signal as the argument, 9 by default).
 fkill() {
     local pids
     pids=$(ps -ef | sed 1d | fzf -m | awk '{print $2}')
     [ -n "${pids}" ] && printf '%s\n' "${pids}" | xargs kill "-${1:-9}"
 }
 
-# SSH-Ziel aus ~/.ssh/config auswaehlen.
+# Choose an SSH target from ~/.ssh/config.
 fssh() {
     if [ ! -f "${HOME}/.ssh/config" ]; then
         __error 'No SSH config file found'

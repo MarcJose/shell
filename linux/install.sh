@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #==============================================================================
-# Dotfiles fuer Linux einrichten (Arch, Ubuntu 26.04, WSL)
+# Set up the dotfiles on Linux (Arch, Ubuntu 26.04, WSL)
 #==============================================================================
-# Verlinkt ~/.profile, ~/.zshenv und ~/.zshrc in diesen Checkout und legt die
-# Verzeichnisse an, die die Konfiguration erwartet. Vorhandene Dateien werden
-# vorher gesichert. Mehrfaches Ausfuehren aendert nichts.
+# Links ~/.profile, ~/.zshenv and ~/.zshrc into this checkout and creates the
+# directories the configuration expects. Existing files are backed up first.
+# Running it again changes nothing.
 #
-#   install.sh             verlinken
-#   install.sh --release   zusaetzlich auf das neueste signierte Release wechseln
-#   install.sh --quiet     nur Fehler ausgeben (fuer update.sh)
+#   install.sh             link the files
+#   install.sh --release   also switch to the newest signed release
+#   install.sh --quiet     only print errors (for update.sh)
 #------------------------------------------------------------------------------
 set -euo pipefail
 
@@ -36,21 +36,21 @@ while (( $# > 0 )); do
         --quiet) quiet=true ;;
         --release) release=true ;;
         -h|--help) usage; exit 0 ;;
-        *) printf 'Unbekannte Option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+        *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
     esac
     shift
 done
 
 if [[ "${EUID}" -eq 0 ]]; then
-    printf 'Bitte als normaler Benutzer ausfuehren, nicht als root.\n' >&2
+    printf 'Run this as your normal user, not as root.\n' >&2
     exit 1
 fi
 
 #------------------------------------------------------------------------------
-# Verzeichnisse
+# Directories
 #------------------------------------------------------------------------------
-# Programme legen ihre Dateien hier nicht immer selbst an (z. B. die
-# zsh-History oder less).
+# Not every program creates the folders of its files here by itself, such as
+# zsh for its history or less.
 mkdir -p \
     "${XDG_CONFIG_HOME}" "${XDG_CACHE_HOME}" "${XDG_DATA_HOME}" "${XDG_STATE_HOME}" \
     "${XDG_STATE_HOME}/history" \
@@ -61,7 +61,7 @@ mkdir -p \
     "${XDG_CONFIG_HOME}/zsh/completions" \
     "${XDG_CONFIG_HOME}/npm" \
     "${XDG_CONFIG_HOME}/kube"
-# GnuPG verweigert die Arbeit, wenn sein Verzeichnis fuer andere lesbar ist.
+# GnuPG refuses to work if others can read its directory.
 if [[ ! -d "${XDG_DATA_HOME}/gnupg" ]]; then
     mkdir -p "${XDG_DATA_HOME}/gnupg"
     chmod 700 "${XDG_DATA_HOME}/gnupg"
@@ -80,20 +80,20 @@ link() {
     if [[ -e "${target}" || -L "${target}" ]]; then
         mkdir -p "${backup_dir}"
         mv -- "${target}" "${backup_dir}/"
-        say "Gesichert: ${target} -> ${backup_dir}/"
+        say "Backed up: ${target} -> ${backup_dir}/"
     fi
     ln -s -- "${source}" "${target}"
-    say "Verlinkt:  ${target} -> ${source}"
+    say "Linked:    ${target} -> ${source}"
 }
 
 link linux/profile "${HOME}/.profile"
 link linux/zshenv "${HOME}/.zshenv"
 link linux/zshrc "${HOME}/.zshrc"
 
-# Ein frueher gesetztes ZDOTDIR liess zsh in ~/.config/zsh nach der .zshrc
-# suchen. Dort liegt keine; eine alte Kopie waere verwirrend.
+# A ZDOTDIR set earlier made zsh look for .zshrc in ~/.config/zsh. There is none
+# there now, and an old copy would be confusing.
 if [[ -f "${XDG_CONFIG_HOME}/zsh/.zshrc" && ! -L "${XDG_CONFIG_HOME}/zsh/.zshrc" ]]; then
-    say "Hinweis: ${XDG_CONFIG_HOME}/zsh/.zshrc wird nicht mehr gelesen und kann weg."
+    say "Note: ${XDG_CONFIG_HOME}/zsh/.zshrc is no longer read and can be deleted."
 fi
 
 #------------------------------------------------------------------------------
@@ -101,7 +101,7 @@ fi
 #------------------------------------------------------------------------------
 if [[ "${release}" == true ]]; then
     say ''
-    say 'Vertrauensanker fuer Updates (mit dem Fingerprint im README vergleichen):'
+    say 'Trust anchor for updates (compare with the fingerprint in the README):'
     while IFS= read -r line; do
         [[ -z "${line}" || "${line}" == \#* ]] || say "  ${line}"
     done < "${DOTFILES_DIR}/keys/allowed-fingerprints"
@@ -110,6 +110,6 @@ fi
 
 if [[ "${SHELL##*/}" != zsh ]]; then
     say ''
-    say "Standard-Shell ist ${SHELL:-unbekannt}. Wechsel zu zsh mit: chsh -s \"\$(command -v zsh)\""
+    say "The default shell is ${SHELL:-unknown}. Switch to zsh with: chsh -s \"\$(command -v zsh)\""
 fi
-say 'Fertig. Neue Shell oeffnen, damit alles greift.'
+say 'Done. Open a new shell for everything to take effect.'

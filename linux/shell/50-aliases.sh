@@ -1,19 +1,19 @@
 # shellcheck shell=bash
 #==============================================================================
-# Gemeinsame Aliase (Paketverwaltung steht in linux/os/<os>.sh)
+# Shared aliases (package management is in linux/os/<os>.sh)
 #==============================================================================
-# Aliase enthalten Variablen, die erst beim Aufruf existieren (Schleifen,
-# awk, temp). XDG-Pfade sollen ebenfalls erst beim Aufruf expandieren.
+# Aliases contain variables that exist only when they are called (loops, awk, temp).
+# XDG paths, too, are to expand only then.
 # shellcheck disable=SC2154
 
 #------------------------------------------------------------------------------
-# Programme ohne XDG-Unterstuetzung umlenken
+# Move programs without XDG support
 #------------------------------------------------------------------------------
-# Nicht mehr noetig und daher entfernt: npm, gpg/gpg2, screen, tmux (lesen
-# NPM_CONFIG_USERCONFIG, GNUPGHOME, SCREENRC bzw. ~/.config/tmux selbst),
-# vim/nvim (vim liest ~/.config/vim seit 9.1), code/vscodium (VSCODE_PORTABLE
-# legt die Erweiterungen schon passend ab; unter WSL ist `code` der Windows-
-# Wrapper) und cargo (CARGO_HOME genuegt).
+# No longer needed and therefore gone: npm, gpg/gpg2, screen and tmux (they read
+# NPM_CONFIG_USERCONFIG, GNUPGHOME, SCREENRC and ~/.config/tmux themselves), vim/nvim
+# (vim reads ~/.config/vim since 9.1), code/vscodium (VSCODE_PORTABLE puts the
+# extensions in the right place; on WSL, `code` is the Windows wrapper) and cargo
+# (CARGO_HOME is enough).
 alias abook='abook --config "${XDG_CONFIG_HOME}/abook/abookrc" --datafile "${XDG_DATA_HOME}/abook/addressbook"'
 alias alpine='alpine -p "${XDG_CONFIG_HOME}/alpine/pinerc"'
 alias arduino-cli='arduino-cli --config-file "${XDG_CONFIG_HOME}/arduino15/arduino-cli.yaml"'
@@ -64,9 +64,9 @@ alias ......='cd ../../../../..'
 alias .......='cd ../../../../../..'
 
 #------------------------------------------------------------------------------
-# Dateien
+# Files
 #------------------------------------------------------------------------------
-# Papierkorb statt endgueltig loeschen, aber nur, wenn trash-cli da ist.
+# Trash instead of deleting for good, but only if trash-cli is there.
 command -v trash-put >/dev/null 2>&1 && alias rm='trash-put'
 alias trash-empty='trash-empty; sudo trash-empty'
 alias mkdir='mkdir -vp'
@@ -83,19 +83,19 @@ alias copy='rsync -vcrlptgoDHEAXh --progress --stats'
 alias copy-dry='rsync -vcrlptgoDHEAXh --progress --stats --dry-run'
 
 #------------------------------------------------------------------------------
-# Suchen und Vergleichen
+# Search and compare
 #------------------------------------------------------------------------------
 alias grep='grep --color=auto'
 alias todo='grep --recursive --line-number --extended-regexp "todo|\s+fix(me)\s+?"'
 alias duplicates='rmlint -g'
 alias cdiff='colordiff -ry --suppress-common-lines'
-# Nur Farbe: `diff -u` und Patches muessen weiter funktionieren. Die
-# Nebeneinander-Ansicht gibt es als diffy.
+# Color only: `diff -u` and patches have to go on working. The side-by-side view is
+# diffy.
 alias diff='diff --color=auto'
 alias diffy='diff --color=auto --suppress-common-lines -y'
 
 #------------------------------------------------------------------------------
-# Git und Entwicklung
+# Git and development
 #------------------------------------------------------------------------------
 alias g='git'
 alias gcheckout='git branch --format="%(refname:short)" | fzf | xargs -r git switch'
@@ -105,7 +105,7 @@ alias k='kubectl'
 alias kx='kubectx'
 
 #------------------------------------------------------------------------------
-# System und Wartung
+# System and maintenance
 #------------------------------------------------------------------------------
 alias cleanphp='sudo find /var/lib/php/ -type f -name "sess_*" -amin +4320 -delete'
 alias clearlog='sudo journalctl --vacuum-size=1B'
@@ -121,10 +121,10 @@ alias freemem='printf "Clearing PageCache, dentries and inodes:\n"; sudo sync; e
 alias watch='watch '
 
 #------------------------------------------------------------------------------
-# Netzwerk und Sicherheit
+# Network and security
 #------------------------------------------------------------------------------
 alias ip='ip -color=auto'
-# Oeffentliche IP nur auf Abruf und ueber HTTPS.
+# Public IP only on request and over HTTPS.
 alias myip='curl -fsS https://icanhazip.com || echo "Could not retrieve IP. Are you connected to the internet?"'
 alias connections='sudo ss --tcp --udp --all --numeric --processes'
 alias ports="sudo ss -tulpn | sed -E 's/users:\(\(\"([^\"]+)\".*/\1/' | column -t"
@@ -137,11 +137,11 @@ alias quick-scan='sudo nmap -p 1-65535 -sT -sU'
 alias vuln-scan='sudo nmap -p 1-65535 -sT -sU -Pn -sV --script vuln,http-malware-host'
 
 #------------------------------------------------------------------------------
-# Medien
+# Media
 #------------------------------------------------------------------------------
 alias nv-mov-compress='for mov in *.mp4; do ffmpeg -hide_banner -loglevel warning -i "${mov}" -preset slow -c:v h264_nvenc -b:v 2M -c:a aac -b:a 128k "${mov%.mp4}_compr.mp4" || rm -f "${mov%.mp4}_compr.mp4"; done'
 alias amd-mov-compress='for mov in *.mp4; do ffmpeg -hide_banner -loglevel warning -vaapi_device /dev/dri/renderD128 -i "${mov}" -vf "format=nv12,hwupload" -c:v hevc_vaapi -b:v 2M -c:a aac -b:a 128k "${mov%.mp4}_compr.mp4" || rm -f "${mov%.mp4}_compr.mp4"; done'
-# youtube-dl ist tot; yt-dlp ist der gepflegte Nachfolger.
+# youtube-dl is dead; yt-dlp is its maintained successor.
 alias yt-dl='yt-dlp --quiet --geo-bypass --yes-playlist --no-overwrites --continue --audio-quality 0 --embed-thumbnail --embed-metadata'
 
 #------------------------------------------------------------------------------

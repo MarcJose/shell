@@ -1,5 +1,5 @@
-# Gilt fuer alle Shell-Dateien im Repository.
+# For all shell files of the repository.
 source-path=SCRIPTDIR
-# Aliase enthalten awk-Programme mit $1, $2 ...; die meint shellcheck faelschlich
-# als Positionsparameter des Alias.
+# Aliases contain awk programs with $1, $2 and so on, which shellcheck takes for
+# positional parameters of the alias.
 disable=SC2142

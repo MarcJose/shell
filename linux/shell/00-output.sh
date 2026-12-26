@@ -1,10 +1,9 @@
 # shellcheck shell=bash
 #==============================================================================
-# Farben und Meldungsfunktionen fuer die interaktive Shell
+# Colors and message functions of the interactive shell
 #==============================================================================
-# Nicht exportiert: Kindprozesse brauchen die Escape-Sequenzen nicht.
-# Nicht alle werden hier benutzt; ~/.zshrc.local und eigene Funktionen
-# duerfen sie verwenden.
+# Not exported: child processes do not need the escape sequences. Not all of them are
+# used here; ~/.zshrc.local and your own functions may use them.
 # shellcheck disable=SC2034
 
 HIDDEN=$'\e[8m'
@@ -51,7 +50,7 @@ __warning() { printf '%s[WARN]: %s%s\n' "${FG_YELLOW}" "$*" "${ENDENC}" >&2; }
 __info()    { printf '%s[INFO]: %s%s\n' "${FG_WHITE}" "$*" "${ENDENC}"; }
 __debug()   { printf '%s[DEBUG]: %s%s\n' "${FG_GREY}" "$*" "${ENDENC}"; }
 
-# Ja/Nein-Frage; Rueckgabe 0 nur bei y/Y (oder j/J).
+# Yes/no question; returns 0 only for y/Y (or j/J).
 __confirm() {
     local answer
     printf '%s [y/N] ' "$1"

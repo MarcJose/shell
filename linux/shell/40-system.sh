@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 #==============================================================================
-# System-, Medien- und Update-Funktionen
+# System, media and update functions
 #==============================================================================
 
 #------------------------------------------------------------------------------
-# Systeminfo und Begruessung
+# System information and welcome message
 #------------------------------------------------------------------------------
-# Liest nur lokale Quellen (kein Netzwerk) und fragt erst beim Aufruf ab.
+# Reads only local sources (no network), and only when called.
 __sysinfo() {
     local os='' cpu cores gpu ram_kb ip mac iface
     [ -r /etc/os-release ] && os=$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release)
@@ -41,10 +41,10 @@ __welcome() {
 }
 
 #------------------------------------------------------------------------------
-# Kleine Helfer
+# Small helpers
 #------------------------------------------------------------------------------
-# Letzten Befehl mit sudo wiederholen (ersetzt den Alias "sudo !!", der in
-# Aliasen nicht funktioniert).
+# Repeat the last command with sudo (replaces the alias "sudo !!", which does not work
+# in aliases).
 please() {
     local last
     last=$(fc -ln -1) || return
@@ -52,13 +52,13 @@ please() {
     eval "sudo ${last}"
 }
 
-# Zufallszeichenkette, Standardlaenge 64.
+# Random string, 64 characters by default.
 random() {
     LC_ALL=C tr -dc '_A-Za-z0-9-' </dev/urandom | head -c "${1:-64}"
     echo
 }
 
-# Datei(en) per rsync auf einen anderen Rechner kopieren.
+# Copy one or more files to another machine with rsync.
 ssh_copy() {
     local host="${1:-}" port="${2:-}" user="${3:-}" source="${4:-}" target="${5:-}"
     if [ -z "${host}" ] || [ -z "${port}" ] || [ -z "${user}" ] || [ -z "${source}" ] || [ -z "${target}" ]; then
@@ -73,7 +73,7 @@ ssh_copy() {
         --rsh="ssh -p ${port}" "${source}" "${user}@${host}:${target}"
 }
 
-# GPG-Schluessel auf mehrere Keyserver laden.
+# Upload a GPG key to several keyservers.
 __gpg_upload() {
     local fingerprint="${1:-}" server
     if [ -z "${fingerprint}" ]; then
@@ -83,11 +83,11 @@ __gpg_upload() {
     for server in hkps://keyserver.ubuntu.com hkps://pgpkeys.eu; do
         gpg --keyserver "${server}" --send-keys "${fingerprint}"
     done
-    # keys.openpgp.org will den Schluessel per HTTP und verschickt eine Bestaetigungsmail.
+    # keys.openpgp.org wants the key over HTTP and sends a confirmation mail.
     gpg --export "${fingerprint}" | curl -fsS -T - https://keys.openpgp.org
 }
 
-# fail2ban: Status und gebannte IPs je Jail.
+# fail2ban: status and banned IPs of each jail.
 fail2banLog() {
     if ! systemctl is-active --quiet fail2ban; then
         echo 'Status: inactive'
@@ -107,9 +107,9 @@ fail2banLog() {
 }
 
 #------------------------------------------------------------------------------
-# Medien
+# Media
 #------------------------------------------------------------------------------
-# Video auf Zielgroesse komprimieren (2 Durchlaeufe, x264, max. 24 fps).
+# Compress a video to a target size (2 passes, x264, 24 fps at most).
 compress_video() {
     if [ "$#" -ne 3 ]; then
         echo 'Usage: compress_video <file> <width> <target_size_mb>'
@@ -179,12 +179,12 @@ compress_video() {
 }
 
 #------------------------------------------------------------------------------
-# Werkzeuge aktualisieren
+# Update tools
 #------------------------------------------------------------------------------
-# nvm, Node (LTS und aktuell) und npm aktualisieren, alte Versionen entfernen.
+# Update nvm, Node (LTS and current) and npm, and remove old versions.
 update_node() {
     echo 'Updating nvm...'
-    # Neuestes Release-Tag statt master, wie es nvm selbst empfiehlt.
+    # Newest release tag instead of master, as nvm itself recommends.
     local nvm_version
     nvm_version=$(curl -fsSL https://api.github.com/repos/nvm-sh/nvm/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
     if [ -z "${nvm_version}" ]; then
@@ -223,8 +223,8 @@ update_node() {
     echo "Current Node version: $(node -v)"
 }
 
-# GitHub CLI aus dem neuesten Release nach /usr/local/bin installieren.
-# Unter Arch besser das Paket github-cli nehmen.
+# Install the GitHub CLI from its newest release into /usr/local/bin. On Arch, better
+# use the package github-cli.
 update_ghcli() {
     local version arch tmp
     case "$(uname -m)" in
