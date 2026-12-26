@@ -27,7 +27,15 @@ repository and change it to your taste.
 
 ## Install
 
-On Linux and WSL, you need `git`, `gpg` and `zsh`:
+This sets up the shell only, and installs no programs. To set up a whole machine, which brings
+everything else, follow [docs/usage.md](docs/usage.md) instead: there you need only Git to begin with.
+
+On Linux and WSL, you need Git, GnuPG and zsh:
+
+```sh
+sudo apt install git gnupg zsh               # Ubuntu
+sudo pacman -S --needed git gnupg zsh        # Arch Linux
+```
 
 ```sh
 git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
@@ -35,6 +43,12 @@ git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
 ```
 
 On Windows, you need Git and GnuPG. In a normal PowerShell window:
+
+```powershell
+winget install --id Git.Git --exact --source winget
+winget install --id GnuPG.GnuPG --exact --source winget
+$env:Path += ";$env:ProgramFiles\Git\cmd"
+```
 
 ```powershell
 git clone https://github.com/MarcJose/shell.git "$HOME\.dotfiles"
@@ -48,8 +62,7 @@ Both print the fingerprint of the key that signs the releases. Compare it with t
 2087 2A65 CEE6 033D CCD6  CA3A 32CA 43F6 C747 6822
 ```
 
-This sets up the shell only. [docs/usage.md](docs/usage.md) describes how to set up a whole Ubuntu
-or Windows machine, and how old installations switch to the new version.
+[docs/usage.md](docs/usage.md) also describes how old installations switch to the new version.
 
 ## Documentation
 

@@ -46,6 +46,23 @@ if [[ "${EUID}" -eq 0 ]]; then
     exit 1
 fi
 
+# Before anything changes. Only for --release: the setup of Ubuntu installs these itself.
+if [[ "${release}" == true ]]; then
+    missing=()
+    command -v git > /dev/null || missing+=(git)
+    command -v gpg > /dev/null || missing+=(gnupg)
+    command -v zsh > /dev/null || missing+=(zsh)
+    if (( ${#missing[@]} > 0 )); then
+        printf 'Nothing was changed, missing: %s. Install with:\n' "${missing[*]}" >&2
+        if command -v pacman > /dev/null; then
+            printf '  sudo pacman -S --needed %s\n' "${missing[*]}" >&2
+        else
+            printf '  sudo apt install %s\n' "${missing[*]}" >&2
+        fi
+        exit 1
+    fi
+fi
+
 #------------------------------------------------------------------------------
 # Directories
 #------------------------------------------------------------------------------

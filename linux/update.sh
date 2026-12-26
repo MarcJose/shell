@@ -62,6 +62,11 @@ if [[ "${mode}" == auto ]]; then
     printf '%s\n' "${boot_id}" > "${STATE_DIR}/last-boot"
 fi
 
+if ! command -v git > /dev/null; then
+    log 'git not found, no update.'
+    exit 0
+fi
+
 cd -- "${DOTFILES_DIR}"
 
 #------------------------------------------------------------------------------
@@ -114,6 +119,11 @@ fi
 #------------------------------------------------------------------------------
 # Verify the signature
 #------------------------------------------------------------------------------
+if ! command -v gpg > /dev/null; then
+    notice 'WARNING: gpg not found, cannot verify releases. Not updated.'
+    exit 1
+fi
+
 # An empty keyring of its own: only the bundled key counts, not what happens to be
 # in the user's keyring.
 gnupg_home="$(mktemp -d)"

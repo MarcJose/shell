@@ -97,6 +97,46 @@ backups="$(find "${state}/backup" -type f | wc -l)"
 check 'a second run succeeds' "${data}/linux/install.sh"
 check 'a second run changes nothing' test "$(find "${state}/backup" -type f | wc -l)" = "${backups}"
 
+# Every program but one, to see what happens without it.
+without() {
+    local file
+    programs="$(mktemp -d -p "${work}")"
+    for file in /usr/bin/* /bin/*; do
+        [[ "${file##*/}" == "$1" ]] || ln -sf "${file}" "${programs}/"
+    done
+}
+for program in git gpg zsh; do
+    new_home
+    git clone -q "${work}/origin" "${data}"
+    without "${program}"
+    PATH="${programs}" "${data}/linux/install.sh" --release > "${work}/install.out" 2>&1 && status=0 || status=$?
+    check "without ${program}, install.sh --release says so" grep -q "missing: ${program/gpg/gnupg}" "${work}/install.out"
+    check 'and changes nothing' test "${status} $(cat "${HOME}/.profile") $(ls -A "${HOME}/.local")" = '1 export TEST_OLD_PROFILE=1 share'
+done
+
+# The end of linux/setup/ubuntu.sh, which cannot run here as a whole.
+setup_release() {
+    # shellcheck disable=SC2016
+    DOTFILES_DIR="${data}" bash -Eeuo pipefail -c '
+        trap "echo ERR; exit 9" ERR
+        ASSUME_YES=true WARNINGS=()
+        . "${DOTFILES_DIR}/linux/setup/lib.sh"
+        use_release' > "${work}/setup.out" 2>&1
+}
+on_main() { [[ "$(git -C "${data}" symbolic-ref --short HEAD)" == main ]]; }
+new_home
+git clone -q "${work}/origin" "${data}"
+echo change >> "${data}/README.md"
+check 'the setup leaves a clone with changes alone' setup_release
+check 'and it stays on main' on_main
+git -C "${data}" commit -qam 'own commit'
+check 'the setup leaves a clone with own commits alone' setup_release
+check 'and it stays on main' on_main
+git -C "${data}" reset -q --hard origin/main
+check 'the setup switches a fresh clone' setup_release
+check 'to the signed release' at_release v0.1.0
+check 'a second run of the setup succeeds' setup_release
+
 update() { "${data}/linux/update.sh" --now > "${work}/update.out" 2>&1 || true; }
 # refused <reason>: still at v0.2.0, with this message
 refused() { at_release v0.2.0 && grep -q "$1" "${work}/update.out"; }
@@ -118,6 +158,13 @@ release v0.3.0 "${foreign}"
 publish
 update
 check 'a release signed by another key is refused' refused 'unknown key'
+drop_tag v0.3.0
+
+release v0.3.0
+publish
+without gpg
+PATH="${programs}" "${data}/linux/update.sh" --now > "${work}/update.out" 2>&1 || true
+check 'without gpg, no release is installed' refused 'gpg not found'
 drop_tag v0.3.0
 
 # Signed for a single second.
