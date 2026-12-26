@@ -24,19 +24,22 @@ if [[ "$(getent passwd "${SETUP_USER}" | cut -d: -f7)" != */zsh ]]; then
 fi
 
 #--- SSH -------------------------------------------------------------------------
-install -d -m 0700 "${HOME}/.ssh"
+# cm: Sockets fuer ControlMaster; ohne das Verzeichnis bricht ssh ab.
+install -d -m 0700 "${HOME}/.ssh" "${HOME}/.ssh/cm"
 install_file_once ssh/config "${HOME}/.ssh/config" 0600
-# Azure DevOps nimmt RSA-Schluessel; die anderen ed25519.
-for key in 'id_ed25519:ed25519:Standard' 'id_github:ed25519:GitHub' 'id_gitlab:ed25519:GitLab' \
+# Die Namen muessen zu IdentityFile in files/ssh/config passen: Wegen
+# IdentitiesOnly bietet ssh andere Schluessel nicht an.
+# Azure DevOps nimmt RSA-Schluessel.
+for key in 'id_ed25519:ed25519:Standard' 'id_ecdsa_521:ecdsa:GitHub und GitLab' \
            'id_bitbucket:ed25519:Bitbucket' 'id_azure:rsa:Azure DevOps'; do
     IFS=: read -r key_file key_type key_label <<< "${key}"
     [[ -e "${HOME}/.ssh/${key_file}" ]] && continue
     confirm "SSH-Schluessel fuer ${key_label} anlegen (~/.ssh/${key_file})?" n || continue
-    if [[ "${key_type}" == rsa ]]; then
-        ssh-keygen -t rsa -b 4096 -a 100 -f "${HOME}/.ssh/${key_file}" -C ''
-    else
-        ssh-keygen -t ed25519 -a 100 -f "${HOME}/.ssh/${key_file}" -C ''
-    fi
+    case "${key_type}" in
+        rsa)   ssh-keygen -t rsa -b 4096 -a 100 -f "${HOME}/.ssh/${key_file}" -C '' ;;
+        ecdsa) ssh-keygen -t ecdsa -b 521 -a 100 -f "${HOME}/.ssh/${key_file}" -C '' ;;
+        *)     ssh-keygen -t ed25519 -a 100 -f "${HOME}/.ssh/${key_file}" -C '' ;;
+    esac
 done
 unset key key_file key_type key_label
 
