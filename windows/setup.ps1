@@ -40,7 +40,15 @@ if (-not (Test-Command winget)) {
 }
 
 $restartNeeded = $false
-$hadSshServer = [bool](Get-Service -Name sshd -ErrorAction SilentlyContinue)
+
+# No SSH server in use now: step sshagent disables the one from the OpenSSH package.
+# As a file, so that the next run still does it if this one is interrupted.
+$sshServerMarker = Join-Path $StateDir 'disable-sshd'
+$sshServer = Get-Service -Name sshd -ErrorAction SilentlyContinue
+if (-not $sshServer -or ($sshServer.Status -ne 'Running' -and $sshServer.StartType -ne 'Automatic')) {
+    New-Item -ItemType Directory -Path $StateDir -Force | Out-Null
+    New-Item -ItemType File -Path $sshServerMarker -Force | Out-Null
+}
 
 #==============================================================================
 Invoke-Step debloat {
@@ -172,6 +180,19 @@ Invoke-Step sudo {
 
 #==============================================================================
 Invoke-Step sshagent {
+    # Microsoft.OpenSSH.Preview always brings the SSH server along and starts it.
+    # Only the client and the agent are wanted here, and with mirrored networking the
+    # server takes port 22 away from WSL: installing openssh-server there then fails.
+    $server = Get-Service -Name sshd -ErrorAction SilentlyContinue
+    if ($server -and (Test-Path -LiteralPath $sshServerMarker)) {
+        Set-Service -Name sshd -StartupType Disabled
+        Stop-Service -Name sshd -Force
+        Remove-Item -LiteralPath $sshServerMarker
+        Write-Host '  sshd: disabled (came with the OpenSSH package)'
+    } elseif ($server -and $server.Status -eq 'Running') {
+        Write-Warning 'The Windows SSH server (sshd) is running. On port 22 it blocks openssh-server in WSL and linux/setup/ubuntu.sh fails; if you do not need it: Set-Service sshd -StartupType Disabled; Stop-Service sshd'
+    }
+
     $service = Get-Service -Name ssh-agent -ErrorAction SilentlyContinue
     if (-not $service) {
         Write-Warning 'Service ssh-agent not found (OpenSSH missing?).'
@@ -179,18 +200,6 @@ Invoke-Step sshagent {
         if ($service.StartType -ne 'Automatic') { Set-Service -Name ssh-agent -StartupType Automatic }
         if ($service.Status -ne 'Running') { Start-Service -Name ssh-agent }
         Write-Host '  ssh-agent: automatic, running (keys: ssh-add, or KeePassXC SSH agent integration)'
-    }
-
-    # Microsoft.OpenSSH.Preview always brings the SSH server along and starts it.
-    # Only the client and the agent are wanted here, and with mirrored networking the
-    # server takes port 22 away from WSL: installing openssh-server there then fails.
-    $server = Get-Service -Name sshd -ErrorAction SilentlyContinue
-    if ($server -and -not $hadSshServer) {
-        Stop-Service -Name sshd -Force
-        Set-Service -Name sshd -StartupType Disabled
-        Write-Host '  sshd: disabled (came with the OpenSSH package)'
-    } elseif ($server -and $server.Status -eq 'Running') {
-        Write-Warning 'The Windows SSH server (sshd) is running. On port 22 it blocks openssh-server in WSL and linux/setup/ubuntu.sh fails; if you do not need it: Set-Service sshd -StartupType Disabled; Stop-Service sshd'
     }
 }
 

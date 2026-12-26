@@ -58,6 +58,11 @@ fi
 
 sudo nginx -t -q || die 'nginx-Konfiguration ungueltig (siehe oben).'
 
+# Gibt Listener auf Port 80 aus, die nicht nur auf Loopback lauschen.
+port80_public() {
+    ss -Hltn 'sport = :80' | awk '$4 !~ /^(127\.|\[::1\])/ { print $4 }'
+}
+
 #--- Dienste --------------------------------------------------------------------
 if have_systemd; then
     sudo systemctl enable --now nginx.service mariadb.service "php${php_version}-fpm.service" >/dev/null
@@ -65,7 +70,11 @@ if have_systemd; then
     # restart statt reload: Nach der Installation lauscht nginx mit der Seite von
     # Ubuntu auf 0.0.0.0:80. Ein reload kann 127.0.0.1:80 daneben nicht binden,
     # scheitert still und laesst den Port im ganzen Netz offen.
-    [[ "${nginx_changed}" == true ]] && sudo systemctl restart nginx.service
+    # Auch ohne neue Dateien pruefen, falls ein frueherer Lauf vorher abbrach.
+    if [[ "${nginx_changed}" == true || -n "$(port80_public)" ]]; then
+        sudo systemctl restart nginx.service
+        [[ -z "$(port80_public)" ]] || die 'Port 80 ist weiter von aussen erreichbar (ss -ltn).'
+    fi
 else
     warn 'nginx, MariaDB und PHP-FPM starten erst, wenn systemd laeuft (WSL neu starten).'
 fi
@@ -79,4 +88,5 @@ if [[ ! -e "${marker}" ]] && have_systemd && confirm 'mariadb-secure-installatio
     mkdir -p "$(dirname "${marker}")"
     touch "${marker}"
 fi
+unset -f port80_public
 unset marker php_version php_socket php_changed nginx_changed
