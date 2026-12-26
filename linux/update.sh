@@ -133,7 +133,7 @@ if [[ -z "${signer}" ]] || ! grep -qxF -- "${signer}" "${DOTFILES_DIR}/keys/allo
     notice "WARNUNG: ${latest_tag} ist mit einem unbekannten Schluessel (${signer:-keiner}) signiert, nicht installiert."
     exit 1
 fi
-if printf '%s\n' "${status}" | grep -qE '^\[GNUPG:\] (BADSIG|EXPKEYSIG|REVKEYSIG|EXPSIG|ERRSIG)'; then
+if grep -qE '^\[GNUPG:\] (BADSIG|EXPKEYSIG|REVKEYSIG|EXPSIG|ERRSIG)' <<< "${status}"; then
     notice "WARNUNG: Signatur von ${latest_tag} abgelaufen oder widerrufen, nicht installiert."
     exit 1
 fi
