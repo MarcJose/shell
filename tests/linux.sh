@@ -76,7 +76,9 @@ state="${HOME}/.local/state/dotfiles"
 new_home() {
     find "${HOME}" -mindepth 1 -maxdepth 1 ! -name .gitconfig -exec rm -rf -- {} +
     printf 'export TEST_OLD_PROFILE=1\n' > "${HOME}/.profile"
-    printf 'export TEST_LOCAL=1\n' > "${HOME}/.zshrc.local"
+    # Without the update in the background, which would go on writing to the clone while the next
+    # test deletes it.
+    printf 'export TEST_LOCAL=1\nDOTFILES_AUTO_UPDATE=0\n' > "${HOME}/.zshrc.local"
 }
 at_release() { [[ "$(git -C "${data}" describe --exact-match --tags HEAD 2>/dev/null)" == "$1" ]] && not git -C "${data}" symbolic-ref -q HEAD; }
 linked() { [[ "$(readlink -f "${HOME}/.zshrc")" == "${data}/linux/zshrc" ]]; }
@@ -99,11 +101,8 @@ check 'a second run changes nothing' test "$(find "${state}/backup" -type f | wc
 
 # Every program but one, to see what happens without it.
 without() {
-    local file
     programs="$(mktemp -d -p "${work}")"
-    for file in /usr/bin/* /bin/*; do
-        [[ "${file##*/}" == "$1" ]] || ln -sf "${file}" "${programs}/"
-    done
+    find /usr/bin/ -maxdepth 1 ! -type d ! -name "$1" -exec ln -s -t "${programs}" {} +
 }
 for program in git gpg zsh; do
     new_home
