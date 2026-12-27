@@ -4,6 +4,11 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- The welcome message fits into the terminal. It names each graphics card on a line of its own, with
+  its short name.
+
 ## [1.0.1] - 2026-12-26
 
 ### Fixed

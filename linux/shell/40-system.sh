@@ -6,6 +6,17 @@
 #------------------------------------------------------------------------------
 # System information and welcome message
 #------------------------------------------------------------------------------
+# Graphics cards from the output of lspci, one for each line. The product name is in the last
+# brackets, if there are any: "Navi 23 [Radeon RX 6600] (rev c7)" becomes "AMD Radeon RX 6600".
+__gpu_names() {
+    sed -n 's/^.*\(VGA compatible controller\|3D controller\|Display controller\): //p' \
+        | sed -e 's/ (rev [0-9a-f]*)$//' \
+              -e 's/^Advanced Micro Devices, Inc\. \[AMD\/ATI\]/AMD/' \
+              -e 's/^NVIDIA Corporation/NVIDIA/' \
+              -e 's/^Intel Corporation/Intel/' \
+              -e 's/^\([^ ]*\) .*\[\([^]]*\)\]$/\1 \2/'
+}
+
 # Reads only local sources (no network), and only when called.
 __sysinfo() {
     local os='' cpu cores gpu ram_kb ip mac iface
@@ -13,7 +24,7 @@ __sysinfo() {
     cpu=$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | sort -u | head -1)
     cores=$(grep -c '^processor' /proc/cpuinfo)
     if command -v lspci >/dev/null 2>&1; then
-        gpu=$(lspci | sed -n 's/^.*\(VGA compatible controller\|3D controller\|Display controller\): //p' | paste -sd ';' - | sed 's/;/; /g')
+        gpu=$(lspci | __gpu_names | sed '2,$s/^/         /')
     fi
     ram_kb=$(sed -n 's/^MemTotal: *\([0-9]*\) kB$/\1/p' /proc/meminfo)
     iface=$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')
@@ -32,11 +43,14 @@ __sysinfo() {
 }
 
 __welcome() {
+    # The bubble is as wide as the longest line, plus 4 for its border. Cut the lines so that it
+    # fits into the terminal, which would wrap it otherwise.
+    local width="${COLUMNS:-80}"
+    [ "${width}" -ge 20 ] || width=80
     if command -v cowthink >/dev/null 2>&1; then
-        __sysinfo | cowthink -W 500 -n
+        __sysinfo | awk -v max="$((width - 4))" '{ print substr($0, 1, max) }' | cowthink -W 500 -n
     else
-        __sysinfo
-        echo
+        __sysinfo | awk -v max="${width}" '{ print substr($0, 1, max) }'
     fi
 }
 
