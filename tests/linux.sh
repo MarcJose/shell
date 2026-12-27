@@ -196,6 +196,32 @@ update
 check 'without them, the update goes on' at_release v0.3.0
 
 #------------------------------------------------------------------------------
+echo '== Welcome message'
+#------------------------------------------------------------------------------
+fake="$(mktemp -d -p "${work}")"
+cat > "${fake}/lspci" <<'EOF'
+#!/bin/sh
+echo '00:1f.3 Audio device: Intel Corporation Cannon Lake PCH cAVS (rev 10)'
+echo '03:00.0 VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Navi 23 [Radeon RX 6600/6600 XT/6600M] (rev c7)'
+echo '04:00.0 3D controller: NVIDIA Corporation GA104 [GeForce RTX 3070] (rev a1)'
+echo '05:00.0 Display controller: Intel Corporation UHD Graphics 620 (rev 07)'
+EOF
+chmod +x "${fake}/lspci"
+welcome() {
+    # shellcheck disable=SC2016
+    PATH="${fake}:${PATH}" zsh -fc 'COLUMNS=$1; . "$2/linux/shell/40-system.sh"; __welcome' - "$1" "${root}" \
+        > "${work}/welcome.out"
+}
+widest() { awk '{ if (length($0) > max) max = length($0) } END { print max }' "${work}/welcome.out"; }
+welcome 100
+for name in 'AMD Radeon RX 6600/6600 XT/6600M' 'NVIDIA GeForce RTX 3070' 'Intel UHD Graphics 620'; do
+    check "it names the ${name}" grep -qE "^.{2,}${name} *\)?\$" "${work}/welcome.out"
+done
+check 'it fits into a wide terminal' test "$(widest)" -le 100
+welcome 40
+check 'and into a narrow one' test "$(widest)" -le 40
+
+#------------------------------------------------------------------------------
 echo '== migrate.zsh'
 #------------------------------------------------------------------------------
 for os in archlinux ubuntu wsl-ubuntu; do
