@@ -34,6 +34,9 @@ These are used if they are installed: `fzf`, `fd`, `bat`, `zoxide`,
 `zsh-autosuggestions`, `zsh-syntax-highlighting`, `zsh-history-substring-search`, `trash-cli`,
 `cowsay`, `pkgfile` on Arch and `command-not-found` on Ubuntu.
 
+In WSL, the aliases for packages, such as `update` and `finstall`, fit the distribution: `pacman` on
+Arch, `apt` on Ubuntu.
+
 ## A whole Ubuntu machine
 
 `linux/setup/ubuntu.sh` turns a fresh Ubuntu 26.04, native or in WSL, into a development machine. It

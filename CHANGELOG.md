@@ -4,6 +4,11 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- Arch Linux in WSL gets the aliases for pacman again. `update`, `finstall` and others called `apt`
+  there, and `mirror-update`, `pacclean` and `build` were missing.
+
 ## [1.0.2] - 2026-12-27
 
 ### Fixed

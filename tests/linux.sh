@@ -221,6 +221,22 @@ welcome 40
 check 'and into a narrow one' test "$(widest)" -le 40
 
 #------------------------------------------------------------------------------
+echo '== WSL'
+#------------------------------------------------------------------------------
+# Copies that look for the mark of Arch in the test folder, to try both distributions on any system.
+mkdir -p "${work}/wsl/linux/os"
+for file in "${root}"/linux/os/*.sh; do
+    sed "s|/etc/arch-release|${work}/arch-release|g" "${file}" > "${work}/wsl/linux/os/${file##*/}"
+done
+wsl_update() {
+    # shellcheck disable=SC2016
+    zsh -fc 'DOTFILES_DIR=$1; . "$1/linux/os/wsl.sh"; alias update' - "${work}/wsl" | grep "sudo $1 "
+}
+check 'on Ubuntu in WSL, update calls apt' wsl_update apt
+touch "${work}/arch-release"
+check 'on Arch in WSL, update calls pacman' wsl_update pacman
+
+#------------------------------------------------------------------------------
 echo '== migrate.zsh'
 #------------------------------------------------------------------------------
 for os in archlinux ubuntu wsl-ubuntu; do

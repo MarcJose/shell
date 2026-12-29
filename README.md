@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/github/license/MarcJose/shell)](LICENSE)
 
 shell holds the configuration of zsh and PowerShell, and the scripts that set up a whole development
-machine around it. It runs on Arch Linux, Ubuntu 26.04 LTS, Ubuntu 26.04 LTS in WSL, and Windows 11.
+machine around it. It runs on Arch Linux, Ubuntu 26.04 LTS, both of them in WSL, and Windows 11.
 
 ## What it does
 
