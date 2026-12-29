@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 #==============================================================================
-# WSL (Ubuntu 26.04): the Ubuntu aliases plus SSH through the Windows agent
+# WSL: the aliases of the distribution plus SSH through the Windows agent
 #==============================================================================
 # The keys are in the ssh-agent of Windows (from KeePassXC, for example). There are
 # two ways to it:
@@ -9,8 +9,13 @@
 #   2. For Linux programs that read SSH_AUTH_SOCK: a socket that socat passes on to
 #      the named pipe of the Windows agent through npiperelay.exe.
 
-# shellcheck source=ubuntu.sh
-. "${DOTFILES_DIR}/linux/os/ubuntu.sh"
+if [ -r /etc/arch-release ]; then
+    # shellcheck source=arch.sh
+    . "${DOTFILES_DIR}/linux/os/arch.sh"
+else
+    # shellcheck source=ubuntu.sh
+    . "${DOTFILES_DIR}/linux/os/ubuntu.sh"
+fi
 
 # Call wslpath once, not for each alias.
 # shellcheck disable=SC1003  # 'C:\' is a Windows path, not an escape.

@@ -1,6 +1,7 @@
 # Usage
 
 - [Linux and WSL](#linux-and-wsl)
+- [Arch Linux in WSL](#arch-linux-in-wsl)
 - [A whole Ubuntu machine](#a-whole-ubuntu-machine)
 - [Windows 11](#windows-11)
 - [Local settings](#local-settings)
@@ -33,6 +34,40 @@ automatic updates.
 These are used if they are installed: `fzf`, `fd`, `bat`, `zoxide`,
 `zsh-autosuggestions`, `zsh-syntax-highlighting`, `zsh-history-substring-search`, `trash-cli`,
 `cowsay`, `pkgfile` on Arch and `command-not-found` on Ubuntu.
+
+In WSL, the aliases for packages, such as `update` and `finstall`, fit the distribution: `pacman` on
+Arch, `apt` on Ubuntu.
+
+## Arch Linux in WSL
+
+Install the official image from PowerShell. It needs WSL 2:
+
+```powershell
+wsl --install archlinux
+```
+
+The image has only the basic packages, without `sudo`, and starts as root. The shell files belong to a
+normal user, so create one first. Run this in Arch as root, with your name in the first line:
+
+```sh
+name=me
+pacman -Syu --needed sudo git gnupg zsh
+useradd -m -G wheel -s /usr/bin/zsh "$name"
+passwd "$name"
+echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/wheel
+chmod 0440 /etc/sudoers.d/wheel
+printf '\n[user]\ndefault=%s\n' "$name" >> /etc/wsl.conf
+```
+
+Restart Arch from PowerShell, so that it starts as this user:
+
+```powershell
+wsl --terminate archlinux
+wsl -d archlinux
+```
+
+zsh offers to create a configuration on the first start: answer with `q`. Then clone the repository and
+run `install.sh`, as in [Linux and WSL](#linux-and-wsl). There is no setup of a whole machine for Arch.
 
 ## A whole Ubuntu machine
 

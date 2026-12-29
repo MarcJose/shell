@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/github/license/MarcJose/shell)](LICENSE)
 
 shell holds the configuration of zsh and PowerShell, and the scripts that set up a whole development
-machine around it. It runs on Arch Linux, Ubuntu 26.04 LTS, Ubuntu 26.04 LTS in WSL, and Windows 11.
+machine around it. It runs on Arch Linux, Ubuntu 26.04 LTS, both of them in WSL, and Windows 11.
 
 ## What it does
 
@@ -41,6 +41,9 @@ sudo pacman -S --needed git gnupg zsh        # Arch Linux
 git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
 ~/.local/share/dotfiles/linux/install.sh --release
 ```
+
+A fresh Arch Linux in WSL has no normal user yet:
+[docs/usage.md](docs/usage.md#arch-linux-in-wsl) has the first steps.
 
 On Windows, you need Git and GnuPG. In a normal PowerShell window:
 
