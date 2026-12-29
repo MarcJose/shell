@@ -4,6 +4,11 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- `windows/user.ps1` asks whether you want Ubuntu or Arch Linux in WSL, and names the next steps for
+  each. `-Distribution` chooses without a question.
+
 ### Fixed
 
 - Arch Linux in WSL gets the aliases for pacman again. `update`, `finstall` and others called `apt`
