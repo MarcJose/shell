@@ -42,6 +42,9 @@ git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
 ~/.local/share/dotfiles/linux/install.sh --release
 ```
 
+A fresh Arch Linux in WSL has no normal user yet:
+[docs/usage.md](docs/usage.md#arch-linux-in-wsl) has the first steps.
+
 On Windows, you need Git and GnuPG. In a normal PowerShell window:
 
 ```powershell
