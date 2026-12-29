@@ -4,8 +4,15 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- `windows/user.ps1` asks whether you want Ubuntu or Arch Linux in WSL, and names the next steps for
+  each. `-Distribution` chooses without a question.
+
 ### Fixed
 
+- On Arch Linux, `update` and `upgrade` skip programs that are not installed, such as `pkgfile` and
+  `reflector`. Before, `upgrade` stopped at the first one.
 - Arch Linux in WSL gets the aliases for pacman again. `update`, `finstall` and others called `apt`
   there, and `mirror-update`, `pacclean` and `build` were missing.
 - The documentation has the first steps for Arch Linux in WSL, which starts without a normal user.
