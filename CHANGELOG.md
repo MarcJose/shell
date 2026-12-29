@@ -16,6 +16,7 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - Arch Linux in WSL gets the aliases for pacman again. `update`, `finstall` and others called `apt`
   there, and `mirror-update`, `pacclean` and `build` were missing.
 - The documentation has the first steps for Arch Linux in WSL, which starts without a normal user.
+- The setup of Ubuntu in WSL prints all of its messages in English.
 
 ## [1.0.2] - 2026-12-27
 
