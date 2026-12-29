@@ -221,6 +221,24 @@ welcome 40
 check 'and into a narrow one' test "$(widest)" -le 40
 
 #------------------------------------------------------------------------------
+echo '== ~/.profile.local'
+#------------------------------------------------------------------------------
+# A terminal of a desktop session: ~/.profile was read at the login, before the change of the file.
+mkdir "${work}/local"
+for file in profile zshenv zshrc; do ln -s "${root}/linux/${file}" "${work}/local/.${file}"; done
+printf 'DOTFILES_AUTO_UPDATE=0 DOTFILES_WELCOME=0\n' > "${work}/local/.zshrc.local"
+# shellcheck disable=SC2016
+printf 'export TEST_VALUE=new\nalias test-alias=true\ntest_function() { true; }\nPATH="/test-path:$PATH"\n' > "${work}/local/.profile.local"
+# shellcheck disable=SC2120  # check passes the argument.
+terminal() { HOME="${work}/local" DOTFILES_PROFILE_LOADED=1 TEST_VALUE=old PATH="/test-path:${PATH}" zsh -ic "$1"; }
+check 'a new terminal has its aliases' terminal 'alias test-alias'
+check 'and its functions' terminal 'whence test_function'
+# shellcheck disable=SC2016
+check 'and its changed variables' terminal '[[ $TEST_VALUE == new ]]'
+# shellcheck disable=SC2016
+check 'and each directory in PATH only once' terminal '[[ ${#${(M)path:#/test-path}} == 1 ]]'
+
+#------------------------------------------------------------------------------
 echo '== WSL'
 #------------------------------------------------------------------------------
 # Copies that look for the mark of Arch in the test folder, to try both distributions on any system.

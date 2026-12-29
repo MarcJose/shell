@@ -35,7 +35,8 @@ the same for Windows.
 2. An interactive zsh reads `~/.zshrc`. It resolves its own link to find the repository, and reads
    `/etc/os-release` to find the system.
 3. It loads `linux/shell/*.sh`, then the file in `linux/os/`, then sets up zsh itself.
-4. At the end come `~/.zshrc.local`, the check for updates in the background, and the welcome message.
+4. At the end come `~/.profile.local` (again, as child processes inherit no aliases) and
+   `~/.zshrc.local`, the check for updates in the background, and the welcome message.
 
 ## How an update decides
 

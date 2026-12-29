@@ -302,6 +302,11 @@ autoload -Uz colors && colors
 #==============================================================================
 # 5. Local additions, update, welcome message
 #==============================================================================
+# ~/.profile reads ~/.profile.local only once for each login, and child processes inherit no aliases
+# and functions. Read it again for those, and for changes since the login. The file may add to PATH
+# each time, so keep every directory only once.
+typeset -U path PATH
+[[ -r "${HOME}/.profile.local" ]] && source "${HOME}/.profile.local"
 [[ -r "${HOME}/.zshrc.local" ]] && source "${HOME}/.zshrc.local"
 
 # Once per boot, look for a new signed release in the background (linux/update.sh). Show

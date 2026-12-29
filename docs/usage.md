@@ -226,6 +226,9 @@ What belongs to one machine goes into files that are never overwritten:
 | Linux | `~/.profile.local`, `~/.zshenv.local`, `~/.zshrc.local` |
 | Windows | `Microsoft.PowerShell_profile.local.ps1` beside `$PROFILE` |
 
+Every new terminal reads `~/.profile.local` and `~/.zshrc.local`, so aliases work in both. Other
+programs of the desktop get the variables of `~/.profile.local` with the next login.
+
 Two settings go there as well:
 
 | Linux, in `~/.zshrc.local` | Windows | What it turns off |
