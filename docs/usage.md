@@ -43,7 +43,8 @@ skip those that are not installed.
 
 ## Arch Linux in WSL
 
-Install the official image from PowerShell. It needs WSL 2:
+`windows\user.ps1` offers to install Arch, see [Windows 11](#windows-11). Otherwise, install the
+official image from PowerShell. It needs WSL 2:
 
 ```powershell
 wsl --install archlinux
@@ -169,7 +170,8 @@ You need only Git beforehand, which the first step installs. GnuPG and the rest 
    & "$HOME\.dotfiles\windows\user.ps1"
    ```
 
-Then run `linux/setup/ubuntu.sh` inside of Ubuntu. Both scripts can run again, and
+Then run `linux/setup/ubuntu.sh` inside of Ubuntu, or follow [Arch Linux in WSL](#arch-linux-in-wsl).
+`user.ps1 -Distribution archlinux` chooses without a question. Both scripts can run again, and
 `-Skip debloat,wsl` leaves steps out. A failing step is reported at the end.
 
 The steps of `setup.ps1`, for the machine:
@@ -194,7 +196,7 @@ The steps of `user.ps1`, for your user:
 | `sshconfig` | adds post-quantum `KexAlgorithms` to `~/.ssh/config` |
 | `preferences` | changes the settings below and restarts Explorer |
 | `profile` | runs `windows\install.ps1 -Release` |
-| `wsl` | writes `.wslconfig` and installs Ubuntu 26.04 as the default distribution; asks for your Linux user |
+| `wsl` | writes `.wslconfig`, asks whether you want Ubuntu 26.04 or Arch Linux, and installs it as the default distribution |
 
 The execution policy of your user becomes `RemoteSigned`.
 

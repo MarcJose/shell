@@ -18,6 +18,7 @@ it, and the setup of whole machines. The files in the home folder only lead into
 | `windows/profile.ps1` | the PowerShell profile |
 | `windows/install.ps1`, `windows/update.ps1` | the profile loader and signed updates |
 | `windows/setup.ps1`, `windows/user.ps1` | the setup of Windows, for the machine and for the user |
+| `windows/wsl.ps1` | the choice of the WSL distribution, for `user.ps1` |
 | `windows/configuration.winget` | the packages of the Windows setup |
 | `configs/git/config` | shared Git settings, included by the user's own configuration |
 | `keys/` | the public signing key and the list of allowed fingerprints |

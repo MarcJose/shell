@@ -38,6 +38,25 @@ foreach ($script in $scripts) {
     Assert-That "$($script.Name): PSScriptAnalyzer" ($findings.Count -eq 0)
 }
 
+# The choice of the WSL distribution, with answers in place of the keyboard.
+. (Join-Path $root 'windows/wsl.ps1')
+$answers = New-Object Collections.Queue
+function Read-Host { if ($answers.Count -eq 0) { throw 'asked without need' }; $answers.Dequeue() }
+function Get-Choice([string[]]$Typed, [string]$Wanted, [string[]]$Installed) {
+    $answers.Clear()
+    $Typed | Where-Object { $null -ne $_ } | ForEach-Object { $answers.Enqueue($_) }
+    Select-WslDistribution -Wanted $Wanted -Installed $Installed
+}
+Assert-That 'WSL: Return takes Ubuntu' ((Get-Choice @('')) -eq 'Ubuntu-26.04')
+Assert-That 'WSL: 2 takes Arch Linux' ((Get-Choice @('2') -Installed 'docker-desktop') -eq 'archlinux')
+Assert-That 'WSL: a wrong answer asks again' ((Get-Choice @('3', '1')) -eq 'Ubuntu-26.04')
+Assert-That 'WSL: the parameter needs no question' ((Get-Choice -Wanted 'Debian') -eq 'Debian')
+Assert-That 'WSL: an installed one needs no question' ((Get-Choice -Installed 'docker-desktop', 'archlinux') -eq 'archlinux')
+Assert-That 'WSL: with both, the default stays' ((Get-Choice -Installed 'archlinux', 'Ubuntu-26.04') -eq '')
+Assert-That 'WSL: Ubuntu goes on with its setup' ((Get-WslNextStep 'Ubuntu-26.04')[-1] -like '*/ubuntu.sh')
+Assert-That 'WSL: Arch Linux goes on with install.sh' (-not ((Get-WslNextStep 'archlinux') -match 'ubuntu') -and (Get-WslNextStep 'archlinux')[-1] -like '*/install.sh --release')
+Remove-Item Function:\Read-Host
+
 if ($Install) {
     # Git and gpg report progress on stderr, which 5.1 would turn into errors.
     $ErrorActionPreference = 'Continue'

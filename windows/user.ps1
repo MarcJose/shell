@@ -14,21 +14,23 @@
       sshconfig    post-quantum KexAlgorithms in ~/.ssh/config
       preferences  Windows settings: dark mode, taskbar, Start, Explorer, ...
       profile      windows\install.ps1 -Release (profile loader, Git include)
-      wsl          %UserProfile%\.wslconfig and Ubuntu 26.04 as default
+      wsl          %UserProfile%\.wslconfig, and Ubuntu 26.04 or Arch Linux as default
 
 .PARAMETER Skip
     Steps to leave out, e.g. -Skip preferences,wsl
 .PARAMETER Distribution
-    WSL distribution to install; linux/setup/ubuntu.sh needs Ubuntu 26.04.
+    WSL distribution to install, such as Ubuntu-26.04 or archlinux. Without it, the
+    script asks, unless one of these two is already installed.
 #>
 param(
     [ValidateSet('packages', 'modules', 'vscode', 'sshconfig', 'preferences', 'wsl', 'profile')]
     [string[]]$Skip = @(),
-    [string]$Distribution = 'Ubuntu-26.04'
+    [string]$Distribution = ''
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
+. (Join-Path $PSScriptRoot 'wsl.ps1')
 
 if (Test-Admin) { throw 'Run user.ps1 from a normal PowerShell, not as administrator.' }
 
@@ -300,7 +302,7 @@ Invoke-Step wsl {
 
     $wslConfig = Join-Path $env:USERPROFILE '.wslconfig'
     if (Test-Path -LiteralPath $wslConfig) {
-        Write-Host "  $wslConfig exists, left unchanged (recommended keys: see README)"
+        Write-Host "  $wslConfig exists, left unchanged (recommended keys: see docs/usage.md)"
     } else {
         $memoryGB = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
         $wslMemory = [math]::Max(2, [math]::Min(16, [math]::Floor($memoryGB / 2)))
@@ -327,10 +329,16 @@ Invoke-Step wsl {
     }
 
     $installed = @(wsl.exe --list --quiet 2>$null | ForEach-Object { $_.Trim() })
+    $Distribution = Select-WslDistribution -Wanted $Distribution -Installed $installed
+    if (-not $Distribution) {
+        Write-Host '  Ubuntu and Arch Linux are already installed, nothing to do'
+        return
+    }
     if ($installed -contains $Distribution) {
         Write-Host "  $Distribution already installed"
     } else {
-        Write-Status "Installing $Distribution. Create your Linux user, then type 'exit' to continue here." -Color Yellow
+        $hint = if ($Distribution -eq $WslArch) { 'It starts as root.' } else { 'Create your Linux user.' }
+        Write-Status "Installing $Distribution. $hint Then type 'exit' to continue here." -Color Yellow
         Invoke-Native wsl.exe @('--install', '--distribution', $Distribution)
 
         # Let the virtual disk give unused space back to Windows. Only right after the
@@ -348,8 +356,7 @@ Invoke-Step wsl {
     # first distribution becomes the default.
     Invoke-Native wsl.exe @('--set-default', $Distribution)
     Write-Host "  Next, inside ${Distribution}:"
-    Write-Host '    git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles'
-    Write-Host '    ~/.local/share/dotfiles/linux/setup/ubuntu.sh'
+    Get-WslNextStep $Distribution | ForEach-Object { Write-Host "    $_" }
 }
 
 if ($FailedSteps.Count -gt 0) { Write-Warning "Failed steps: $($FailedSteps -join ', ')" }
