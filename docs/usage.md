@@ -38,6 +38,9 @@ These are used if they are installed: `fzf`, `fd`, `bat`, `zoxide`,
 In WSL, the aliases for packages, such as `update` and `finstall`, fit the distribution: `pacman` on
 Arch, `apt` on Ubuntu.
 
+On Arch, `update` and `upgrade` also use `yay`, `plocate`, `pkgfile`, `reflector` and `pacman-contrib`, and
+skip those that are not installed.
+
 ## Arch Linux in WSL
 
 `windows\user.ps1` offers to install Arch, see [Windows 11](#windows-11). Otherwise, install the
