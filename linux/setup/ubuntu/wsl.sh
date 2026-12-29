@@ -23,7 +23,7 @@ ini_set /etc/wsl.conf network generateResolvConf true
 for f in /etc/resolv.conf /etc/resolv.conf.head; do
     if [[ -e "${f}" && ! -L "${f}" ]] && lsattr -d "${f}" 2>/dev/null | awk '{exit !($1 ~ /i/)}'; then
         sudo chattr -i "${f}"
-        info "entsperrt: ${f}"
+        info "unlocked: ${f}"
     fi
 done
 sudo rm -f /etc/resolv.conf.head /etc/systemd/resolved.conf.d/custom.conf
