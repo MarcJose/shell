@@ -237,6 +237,28 @@ touch "${work}/arch-release"
 check 'on Arch in WSL, update calls pacman' wsl_update pacman
 
 #------------------------------------------------------------------------------
+echo '== Updates on Arch'
+#------------------------------------------------------------------------------
+# upgrade <program>...: runs the alias with fakes of only these programs, which note their calls.
+upgrade() {
+    local program tools
+    tools="$(mktemp -d -p "${work}")"
+    : > "${work}/calls"
+    for program in pacman curl nproc "$@"; do
+        printf '#!/bin/sh\necho "%s $1" >> "%s"\n' "${program}" "${work}/calls" > "${tools}/${program}"
+    done
+    printf '#!/bin/sh\nexec "$@"\n' > "${tools}/sudo"
+    chmod +x "${tools}"/*
+    # shellcheck disable=SC2016
+    PATH="${tools}" "$(command -v zsh)" -fc '. "$1/linux/os/arch.sh"; eval upgrade' - "${root}"
+}
+called() { [[ "$(grep -vE '^(curl|nproc) |-Qdtq' "${work}/calls" | paste -sd ' ')" == "$1" ]]; }
+check 'upgrade works without the optional programs' upgrade
+check 'and updates the packages' called 'pacman -Syu pacman -Rns'
+check 'upgrade works with all of them' upgrade yay updatedb pkgfile reflector paccache
+check 'and calls each one' called 'reflector --latest pacman -Syu yay -Sua updatedb  pkgfile --update paccache -rk pacman -Rns'
+
+#------------------------------------------------------------------------------
 echo '== migrate.zsh'
 #------------------------------------------------------------------------------
 for os in archlinux ubuntu wsl-ubuntu; do
