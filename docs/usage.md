@@ -101,8 +101,8 @@ It installs the same as on Ubuntu, with these differences:
   long-term support.
 - Nearly everything comes from the package sources or, through `yay`, from the AUR, so that `update` keeps
   it up to date. Anybody can upload to the AUR, and nobody checks it. To leave it out, use
-  `--skip aur,ibm-odbc,ai,pentest,apps`. Only Semgrep and Safe Chain come from elsewhere; run the module
-  `security` again to update them.
+  `--skip aur,ibm-odbc,security,ai,pentest,apps`. Only Semgrep comes from `pipx`, because its
+  package in the AUR does not start; run the module `security` again to update it.
 - Burp Suite, DirBuster, Chromium, Ollama and `arch-audit` are only on Arch.
 - Ollama and PostgreSQL stay off. PostgreSQL needs a data directory before its first start:
   `sudo -u postgres initdb -D /var/lib/postgres/data`.
