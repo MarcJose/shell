@@ -373,6 +373,17 @@ check 'and its changed variables' terminal '[[ $TEST_VALUE == new ]]'
 # shellcheck disable=SC2016
 check 'and each directory in PATH only once' terminal '[[ ${#${(M)path:#/test-path}} == 1 ]]'
 
+# last_folder <commands>: the folder in which a new shell starts after these commands.
+last_folder() {
+    mkdir -p "${work}/local/.cache/zsh" "${work}/visited" "${work}/internal"
+    rm -f "${work}/local/.cache/zsh/dirs"
+    HOME="${work}/local" ZDOTDIR="${work}/local" XDG_CACHE_HOME="${work}/local/.cache" zsh -ic "$1" >/dev/null 2>&1 </dev/null
+    head -n 1 "${work}/local/.cache/zsh/dirs" 2>/dev/null
+}
+check 'a new shell starts in the last folder' test "$(last_folder "cd '${work}/visited'")" = "${work}/visited"
+check 'a cd in a subshell does not count' \
+    test "$(last_folder "cd '${work}/visited'; x=\$(cd '${work}/internal' && pwd)")" = "${work}/visited"
+
 #------------------------------------------------------------------------------
 echo '== WSL'
 #------------------------------------------------------------------------------

@@ -113,11 +113,15 @@ function Update-AllSoftware {
 
     # First as administrator, so that the installers of the machine do not ask one by one.
     $shell = (Get-Process -Id $PID).Path
+    # sudo.exe stays in this window only in the modes 2 and 3; it can also be off (0) or open a new one (1).
+    $sudo = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Sudo' -ErrorAction SilentlyContinue
     try {
-        if (Test-CommandExists sudo.exe) {
+        if ((Test-CommandExists sudo.exe) -and $sudo.Enabled -in 2, 3) {
             sudo.exe $shell -Command Update-MachineSoftware
         } else {
-            Start-Process $shell -Verb RunAs -Wait -ArgumentList '-Command', 'Update-MachineSoftware'
+            # -NoExit: otherwise the window closes at the end, and nobody sees the result or an error.
+            Write-Host 'Windows and the packages of the machine are updated in a new window. Close it when it is done, then the update goes on here.'
+            Start-Process $shell -Verb RunAs -Wait -ArgumentList "-NoExit -Command `"Update-MachineSoftware; Write-Host 'Done. Close this window to go on with the packages of your user.' -ForegroundColor Green`""
         }
     } catch {
         Write-Warning "The part for the machine did not run: $($_.Exception.Message)"
