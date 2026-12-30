@@ -24,6 +24,8 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
   hosts from `~/.ssh/config.local`. An existing one stays as it is.
 - The SSH server allows only post-quantum key exchange as well. Clients older than OpenSSH 8.5 cannot
   log in any more. On Arch it also has an ML-DSA host key.
+- The settings of the SSH server are in `10-hardening.conf`, before those of cloud images, which could
+  turn on passwords again. An RSA host key below 4096 bits is replaced, so clients that know it warn once.
 
 ### Removed
 

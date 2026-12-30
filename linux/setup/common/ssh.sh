@@ -14,7 +14,7 @@ if [[ -n "${SSH_ALLOW_FROM:-}" ]]; then
     ssh_allow_users="${SETUP_USER}@${SSH_ALLOW_FROM//,/ ${SETUP_USER}@}"
 fi
 
-# Create host keys only if they are missing or RSA is too short; otherwise the
+# Create host keys only if they are missing or RSA is shorter than 4096 bits; otherwise the
 # fingerprints change on every run and all clients warn.
 if [[ ! -f /etc/ssh/ssh_host_ed25519_key ]]; then
     sudo ssh-keygen -q -t ed25519 -a 100 -f /etc/ssh/ssh_host_ed25519_key -N '' -C ''
@@ -25,7 +25,7 @@ if [[ ! -f /etc/ssh/ssh_host_mldsa44_ed25519_key ]] && ssh -Q key | grep -xF ssh
     info 'new host key of type ML-DSA'
 fi
 rsa_bits="$(sudo ssh-keygen -l -f /etc/ssh/ssh_host_rsa_key 2>/dev/null | awk '{print $1}' || true)"
-if [[ -z "${rsa_bits}" || "${rsa_bits}" -lt 3072 ]]; then
+if [[ -z "${rsa_bits}" || "${rsa_bits}" -lt 4096 ]]; then
     sudo rm -f /etc/ssh/ssh_host_rsa_key /etc/ssh/ssh_host_rsa_key.pub
     sudo ssh-keygen -q -t rsa -b 4096 -a 100 -f /etc/ssh/ssh_host_rsa_key -N '' -C ''
     info 'new host key: RSA 4096'
@@ -47,11 +47,13 @@ if ! sudo /usr/sbin/sshd -t -f "${sshd_candidate}"; then
     rm -f "${sshd_candidate}"
     die 'Invalid sshd template (see above), nothing written.'
 fi
-write_file /etc/ssh/sshd_config.d/50-hardening.conf < "${sshd_candidate}"
+# sshd takes the first value it reads, so this has to come before files such as 50-cloud-init.conf,
+# which turns on passwords.
+write_file /etc/ssh/sshd_config.d/10-hardening.conf < "${sshd_candidate}"
 rm -f "${sshd_candidate}"
 unset sshd_candidate
-# File name of the old setup
-sudo rm -f /etc/ssh/sshd_config.d/custom.conf
+# File names of older versions
+sudo rm -f /etc/ssh/sshd_config.d/custom.conf /etc/ssh/sshd_config.d/50-hardening.conf
 
 # Remove Diffie-Hellman groups below 3072 bits.
 if awk '$5 < 3071 && $1 !~ /^#/ { found = 1 } END { exit !found }' /etc/ssh/moduli; then
