@@ -1,2 +1,4 @@
-# Packages from the AUR for Arch Linux (module aur). The module ibm-odbc installs ibm-iaccess.
+# Packages from the AUR for Arch Linux (module aur). The modules ai, apps, ibm-odbc and pentest
+# install more. Better not the ones that end in -git: they build whatever is newest, not a release.
 smem rmlint aws-session-manager-plugin
+grype-bin k6-bin snyk trufflehog-bin

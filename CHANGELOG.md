@@ -13,6 +13,11 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
   Ubuntu. What Arch does not have comes from the AUR.
 - The setups of Ubuntu and Arch install Gitleaks, TruffleHog, Semgrep, Safe Chain, Claude Code and the
   GitHub Copilot CLI.
+- They also install tools for Kubernetes and clouds (Helm, Argo CD, `kubeseal`, Azure CLI, Vault, `cosign`,
+  `crane`), checks (`actionlint`, `zizmor`, `shellcheck`, Vale, `pre-commit`, Grype, OSV-Scanner, Snyk, Lynis,
+  `ssh-audit`), `uv`, CMake, `sccache`, PostgreSQL, k6, `restic`, `glow`, the GitHub CLI and more.
+- The new module `pentest` installs Metasploit, ZAP, sqlmap, Nikto, Nuclei and ffuf, and `apps` installs
+  browsers. Leave them out with `--skip pentest,apps`.
 
 ### Changed
 

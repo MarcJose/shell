@@ -16,8 +16,13 @@ else
 fi
 
 #--- Node.js through nvm ----------------------------------------------------------
-nvm_tag="$(github_latest_tag nvm-sh/nvm || true)"
-if [[ -z "${nvm_tag}" ]]; then
+nvm_script="${NVM_DIR}/nvm.sh"
+nvm_tag=''
+if [[ -r /usr/share/nvm/nvm.sh ]]; then
+    # The package of Arch, which linux/zshrc prefers; the versions of Node.js stay in NVM_DIR.
+    nvm_script=/usr/share/nvm/nvm.sh
+    mkdir -p "${NVM_DIR}"
+elif ! nvm_tag="$(github_latest_tag nvm-sh/nvm)" || [[ -z "${nvm_tag}" ]]; then
     warn 'nvm: cannot find out the newest version, skipped.'
 else
     if [[ ! -s "${NVM_DIR}/nvm.sh" ]] || [[ "$(cd "${NVM_DIR}" && git describe --tags 2>/dev/null)" != "${nvm_tag}" ]]; then
@@ -29,11 +34,11 @@ else
             && info "nvm ${nvm_tag}" || warn "nvm: cannot download ${nvm_tag}."
     fi
 fi
-if [[ -s "${NVM_DIR}/nvm.sh" ]]; then
+if [[ -s "${nvm_script}" ]]; then
     # nvm does not work with set -u.
     set +u
-    # shellcheck disable=SC1091
-    . "${NVM_DIR}/nvm.sh"
+    # shellcheck disable=SC1090
+    . "${nvm_script}"
     if nvm install --lts --latest-npm >/dev/null && nvm alias default 'lts/*' >/dev/null && nvm use default >/dev/null \
         && npm install --global --no-fund --no-audit dotenv-cli@7.4.4 node-gyp sass >/dev/null; then
         info "Node $(node --version), npm $(npm --version)"
@@ -42,4 +47,4 @@ if [[ -s "${NVM_DIR}/nvm.sh" ]]; then
     fi
     set -u
 fi
-unset nvm_tag
+unset nvm_tag nvm_script

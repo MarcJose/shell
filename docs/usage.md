@@ -99,8 +99,13 @@ It installs the same as on Ubuntu, with these differences:
 
 - The packages come from Arch, under their names there. The JDK is the newest one, not the one with
   long-term support.
-- `yay` installs `smem`, `rmlint`, the Session Manager plugin of AWS and the IBM driver from the AUR.
-  Anybody can upload there, and nobody checks it. To leave it out, use `--skip aur,ibm-odbc`.
+- Nearly everything comes from the package sources or, through `yay`, from the AUR, so that `update` keeps
+  it up to date. Anybody can upload to the AUR, and nobody checks it. To leave it out, use
+  `--skip aur,ibm-odbc,ai,pentest,apps`. Only Semgrep and Safe Chain come from elsewhere; run the module
+  `security` again to update them.
+- Burp Suite, DirBuster, Chromium, Ollama and `arch-audit` are only on Arch.
+- Ollama and PostgreSQL stay off. PostgreSQL needs a data directory before its first start:
+  `sudo -u postgres initdb -D /var/lib/postgres/data`.
 - The SSH server is hardened, but stays off. Turn it on with `sudo systemctl enable --now sshd`.
 - `libpam-tmpdir` is missing.
 
@@ -139,11 +144,15 @@ The modules set up:
 - Gitleaks, TruffleHog and Semgrep, which find secrets and weak spots in code, and Safe Chain, which keeps
   malicious npm and pip packages away
 - Claude Code and the GitHub Copilot CLI
+- tools for Kubernetes, clouds and containers, and checks for code and workflows
+- `pentest`: Metasploit, ZAP, sqlmap, Nikto, Nuclei and ffuf, only for systems that you may test
+- `apps`: Firefox and Google Chrome
+
+The last two are large; `--skip pentest,apps` leaves them out.
 
 Every module can run again without changing anything. Packages that the release does not have are
 reported and skipped, and so is what a vendor does not deliver; run the setup again later for these. Downloads outside of apt are checked: the AWS CLI by its signature, TFLint
-by the checksum of its release, Gitleaks, TruffleHog, Safe Chain and the Copilot CLI by the one that
-GitHub names, and the unsigned IBM package by the checksum in its index. The
+and Helm by the checksum of the release, the programs from GitHub by the one that GitHub names, and the unsigned IBM package by the checksum in its index. The
 Session Manager plugin of AWS has none of these, and is only downloaded over HTTPS.
 
 At the end, a fresh clone switches to the newest signed release, so that it updates itself. The setup asks
@@ -167,6 +176,9 @@ replaces the old package sources, their keys, the link of the Docker socket and 
 with `Defaults insults`.
 
 ### WSL
+
+The setups also install `wsl-open`, `wsl2-ssh-agent` and `wsl-hello-sudo`, which confirms `sudo` with Windows
+Hello. The last one is only in `/opt/wsl-hello-sudo`; run its `install.sh` to turn it on.
 
 `windows\user.ps1` writes these settings. Without it, put them into `%UserProfile%\.wslconfig` on
 Windows:

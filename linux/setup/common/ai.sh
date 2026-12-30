@@ -1,6 +1,13 @@
 # shellcheck shell=bash
 # Claude Code and the GitHub Copilot CLI
 #------------------------------------------------------------------------------
+# On Arch from the AUR, so that yay updates them; one that is there already stays.
+if [[ "${SETUP_DISTRO}" == arch ]]; then
+    have claude || aur_install claude-code
+    have copilot || aur_install github-copilot-cli-bin
+    return 0
+fi
+
 # The installer of Anthropic checks the program by its checksum, puts it into ~/.local/bin and
 # leaves the shell files alone. Claude Code updates itself from then on.
 if have claude; then

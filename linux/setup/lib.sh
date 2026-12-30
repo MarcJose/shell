@@ -153,7 +153,7 @@ apt_get() {
 
 # Add a package source in the deb822 format with a key of its own.
 #   apt_repo <name> <key-url> <uris> <suites> [components] [architectures]
-# The key goes to /etc/apt/keyrings/<name>.asc (ASCII or binary, apt reads both). If it cannot be
+# The key goes to /etc/apt/keyrings/<name>.asc, or .gpg if it is binary: apt goes by the name. If it cannot be
 # downloaded, a source that is already there stays, and a new one is left out.
 apt_repo() {
     local name="$1" key_url="$2" uris="$3" suites="$4" components="${5-main}" arch="${6:-$(dpkg --print-architecture)}"
@@ -164,6 +164,7 @@ apt_repo() {
         warn "Cannot download the key of ${name}, source not updated: ${key_url}"
         return 0
     }
+    grep -q '^-----BEGIN PGP' "${tmp}" || keyring="${keyring%.asc}.gpg"
     if ! cmp -s "${tmp}" "${keyring}" 2>/dev/null; then
         sudo install -D -m 0644 "${tmp}" "${keyring}"
         info "key: ${keyring}"
@@ -224,18 +225,34 @@ pacman_install_available() {
         fi
     done
     (( ${#missing[@]} == 0 )) || warn "Not in the package sources, skipped: ${missing[*]}"
+    # Leave out what is there already, maybe from another package such as yt-dlp-git: pacman would
+    # ask whether to replace it, and stop the setup.
+    (( ${#wanted[@]} == 0 )) || mapfile -t wanted < <(pacman -T "${wanted[@]}" || true)
     (( ${#wanted[@]} == 0 )) || sudo pacman -S --needed --noconfirm "${wanted[@]}"
+}
+
+# Build yay, which installs packages from the AUR and updates them.
+install_yay() {
+    local yay_dir
+    yay_dir="$(mktemp -d)"
+    if git clone --quiet --depth 1 https://aur.archlinux.org/yay-bin.git "${yay_dir}/yay-bin" \
+        && (cd "${yay_dir}/yay-bin" && makepkg --syncdeps --install --noconfirm); then
+        info 'yay installed.'
+    fi
+    rm -rf -- "${yay_dir}"
 }
 
 # Install packages from the AUR with yay, one by one; one that fails is reported.
 aur_install() {
     local pkg
+    have yay || install_yay
     if ! have yay; then
         warn "Not installed, as yay is missing: $*"
         return 0
     fi
     for pkg in "$@"; do
-        pacman -Q "${pkg}" >/dev/null 2>&1 && continue
+        # Also if another package has it, such as nuclei-git for nuclei-bin.
+        pacman -Q "${pkg}" >/dev/null 2>&1 || pacman -T "${pkg%-bin}" >/dev/null && continue
         yay -S --needed --noconfirm --removemake --mflags --nocheck "${pkg}" \
             || warn "Not installed: ${pkg} (AUR). Run the setup again later."
     done
@@ -271,15 +288,27 @@ download_verified() {
 
 # Newest release tag of a GitHub repository (owner/name).
 github_latest_tag() {
-    curl -fsSL --retry 3 "https://api.github.com/repos/$1/releases/latest" \
-        | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1
+    # Not through the API, which allows only 60 requests an hour.
+    # -L: a project that has moved redirects twice.
+    curl -fsSIL --retry 3 "https://github.com/$1/releases/latest" | tr -d '\r' \
+        | sed -n 's#^[Ll]ocation: .*/releases/tag/##p' | head -n 1
+}
+
+# Whether a program is in this version; they do not agree on how to ask for it.
+program_has_version() {
+    local option
+    for option in --version version -V; do
+        [[ "$(timeout 20 "$1" "${option}" 2>&1 </dev/null || true)" != *"$2"* ]] || return 0
+    done
+    return 1
 }
 
 # Install a program from the newest release on GitHub, unless it is there in this version.
 #   release_binary <owner/name> <program> <file> [folder]
-# <file> is a .tar.gz with the program in it; @V@ stands for the version.
+# <file> is a .tar.gz or .zip with the program in it, or the program itself; @V@ stands for the
+# version.
 release_binary() {
-    local repo="$1" program="$2" folder="${4:-/usr/local/bin}" file tag tmp
+    local repo="$1" program="$2" folder="${4:-/usr/local/bin}" file tag tmp found
     local -a cmd=(install -D -m 0755)
     [[ "${folder}" == "${HOME}"/* ]] || cmd=(sudo "${cmd[@]}")
     tag="$(github_latest_tag "${repo}" || true)"
@@ -287,14 +316,19 @@ release_binary() {
         warn "${program}: cannot find out the newest version, skipped."
         return 0
     fi
-    if have "${program}" && [[ "$("${program}" --version 2>&1 </dev/null)" == *"${tag#v}"* ]]; then
+    if [[ -x "${folder}/${program}" ]] && program_has_version "${folder}/${program}" "${tag#v}"; then
         info "${program} ${tag#v} is up to date."
         return 0
     fi
     file="${3//@V@/${tag#v}}"
     tmp="$(mktemp -d)"
-    if github_download "${repo}" "${tag}" "${file}" "${tmp}/archive" && tar -xzf "${tmp}/archive" -C "${tmp}" "${program}"; then
-        "${cmd[@]}" "${tmp}/${program}" "${folder}/${program}"
+    if github_download "${repo}" "${tag}" "${file}" "${tmp}/archive" && mkdir "${tmp}/files" \
+        && case "${file}" in
+            *.tar.gz) tar -xzf "${tmp}/archive" -C "${tmp}/files" ;;
+            *.zip) unzip -q "${tmp}/archive" -d "${tmp}/files" ;;
+            *) cp "${tmp}/archive" "${tmp}/files/${program}" ;;
+        esac && found="$(find "${tmp}/files" -type f -name "${program}" -print -quit)" && [[ -n "${found}" ]]; then
+        "${cmd[@]}" "${found}" "${folder}/${program}"
         info "${program} ${tag#v} installed."
     else
         warn "${program}: cannot download it, skipped."

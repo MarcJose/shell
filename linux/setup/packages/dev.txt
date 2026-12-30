@@ -5,25 +5,29 @@
 zsh zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search
 fzf fd-find bat ripgrep zoxide tree trash-cli cowsay sl tmux screen
 command-not-found apt-file plocate colordiff git-delta jq jc bc hyperfine tokei
+thefuck man-db lsof moreutils pv glow
 
 # Version control and cryptography
 git-crypt git-lfs scdaemon pinentry-curses openssl
 
 # Compilers, languages, libraries
-clang llvm libclang-dev default-jdk maven perl rustup
-python3-full python3-dev python3-pip python3-venv python3-setuptools pipx
+clang cmake lld llvm sccache libclang-dev default-jdk maven perl rustup
+python3-full python3-dev python3-pip python3-venv python3-setuptools pipx pylint mypy
 libassuan-dev libgcrypt20-dev libgpg-error-dev libksba-dev libldap-dev libnpth0-dev
-unixodbc unixodbc-dev odbcinst sqlite3
+unixodbc unixodbc-dev odbcinst sqlite3 postgresql
 
 # Network and analysis
 bind9-dnsutils inetutils-telnet ldap-utils nmap whois socat iftop iotop htop sysstat smem pciutils
 openssh-server
 
 # Media and documents
-ffmpeg imagemagick graphviz
+ffmpeg imagemagick graphviz pandoc yt-dlp
+
+# Checks of code and of the system
+cosign lynis pre-commit shellcheck ssh-audit
 
 # System and security
-cron libpam-tmpdir rmlint rsync
+cron libpam-tmpdir restic rmlint rsync
 
 # Editors
 nano vim vim-syntastic

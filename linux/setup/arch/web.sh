@@ -2,7 +2,8 @@
 # Web stack: nginx, PHP-FPM, MariaDB, phpMyAdmin (for localhost only)
 #------------------------------------------------------------------------------
 pacman_install_available nginx mariadb phpmyadmin php php-fpm php-apcu php-cgi php-dblib php-gd \
-    php-imagick php-memcached php-odbc php-phpdbg php-redis php-snmp php-sqlite php-tidy php-xsl
+    php-imagick php-memcached php-odbc php-pgsql php-phpdbg php-redis php-snmp \
+    php-sqlite php-tidy php-xsl
 
 #--- PHP ------------------------------------------------------------------------
 php_changed=false

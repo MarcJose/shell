@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Gitleaks, TruffleHog, Semgrep and Safe Chain against secrets and malicious packages
 #------------------------------------------------------------------------------
-# From the releases on GitHub, checked by the checksum that GitHub names for the file.
+# On Ubuntu from the releases on GitHub, checked by the checksum that GitHub names for the file.
 security_tmp="$(mktemp -d)"
 case "$(uname -m)" in
     x86_64) gitleaks_arch=x64; trufflehog_arch=amd64; safe_chain_arch=x64 ;;
@@ -9,9 +9,11 @@ case "$(uname -m)" in
     *) die "Unsupported architecture: $(uname -m)" ;;
 esac
 
-# Arch has a package of Gitleaks (packages/arch.txt).
-[[ "${SETUP_DISTRO}" == arch ]] || release_binary gitleaks/gitleaks gitleaks "gitleaks_@V@_linux_${gitleaks_arch}.tar.gz"
-release_binary trufflesecurity/trufflehog trufflehog "trufflehog_@V@_linux_${trufflehog_arch}.tar.gz"
+# Arch has packages of both (packages/arch.txt and aur.txt).
+if [[ "${SETUP_DISTRO}" != arch ]]; then
+    release_binary gitleaks/gitleaks gitleaks "gitleaks_@V@_linux_${gitleaks_arch}.tar.gz"
+    release_binary trufflesecurity/trufflehog trufflehog "trufflehog_@V@_linux_${trufflehog_arch}.tar.gz"
+fi
 
 #--- Semgrep ----------------------------------------------------------------------
 if have semgrep; then

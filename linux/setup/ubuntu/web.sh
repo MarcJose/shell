@@ -4,7 +4,7 @@
 # PHP extensions. No longer part of the core since PHP 8.4, or without a package:
 # imap, pspell, xmlrpc; json is built in.
 php_extensions=(apcu bcmath bz2 cgi cli common curl fpm gd gmp imagick intl ldap mbstring
-                memcached mysql odbc phpdbg readline redis snmp soap sqlite3 sybase tidy xml zip)
+                memcached mysql odbc pgsql phpdbg readline redis snmp soap sqlite3 sybase tidy xml zip)
 
 # php-fpm first: phpMyAdmin depends on "libapache2-mod-php | php-fpm" and would bring
 # in Apache otherwise.

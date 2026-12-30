@@ -26,6 +26,5 @@ alias funinstall='fremove'
 # Start LibreOffice with the system's Freetype (old rendering bug).
 alias libreoffice='LD_PRELOAD=/usr/lib/libfreetype.so libreoffice'
 
-# thefuck: only on Arch, where the package is patched for a current Python.
 command -v thefuck >/dev/null 2>&1 && eval "$(thefuck --alias dammit)"
 true

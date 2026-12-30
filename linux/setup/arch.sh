@@ -23,7 +23,7 @@ DOTFILES_DIR="$(cd -- "${SETUP_DIR}/../.." && pwd -P)"
 readonly SETUP_DIR DOTFILES_DIR
 
 SETUP_DISTRO=arch
-MODULES=(packages aur system ssh wsl docker web ibm-odbc user toolchains security ai)
+MODULES=(packages aur system ssh wsl docker web ibm-odbc user toolchains security ai pentest apps)
 
 usage() { sed -n '3,16{/^#===/d;s/^# \{0,1\}//p}' "${BASH_SOURCE[0]}"; }
 

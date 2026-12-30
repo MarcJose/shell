@@ -247,6 +247,17 @@ check 'a vendor package that fails does not stop the setup' setup_lib 'apt_insta
 check 'it is reported' grep -q 'Not installed: broken' "${work}/setup.out"
 check 'and the others are installed' test "$(grep -cE ' install (good|last)$' "${work}/apt.log")" = 2
 check 'a source without its key does not stop the setup' setup_lib 'apt_repo test https://example.org/key https://example.org stable'
+# add_repo <key>: apt_repo without root, with this file as the key.
+printf '\231\001binary' > "${work}/binary.key"
+printf -- '-----BEGIN PGP PUBLIC KEY BLOCK-----\n' > "${work}/text.key"
+add_repo() {
+    setup_lib "curl() { cp '${work}/$1' \"\${@: -1}\"; }; sudo() { :; }; write_file() { cat > \"\$HOME/test.sources\"; }
+        apt_repo test https://example.org/key https://example.org stable"
+}
+check 'a binary key of a source is a .gpg file' add_repo binary.key
+check 'as apt wants it' grep -q '^Signed-By: .*/test\.gpg$' "${work}/test.sources"
+check 'a key in text is an .asc file' add_repo text.key
+check 'as apt wants it, too' grep -q '^Signed-By: .*/test\.asc$' "${work}/test.sources"
 check 'a failed download can be handled' setup_lib 'if download_verified https://example.org/file "$HOME/file" 0; then exit 1; fi'
 
 # A release on GitHub, whose file has another checksum the second time.
@@ -258,11 +269,15 @@ cat > "${work}/setup-bin/curl" <<EOF
 #!/bin/sh
 for last; do :; done
 case "\$*" in
+    *-*L*releases/latest*) printf 'HTTP/2 301\\r\\nlocation: https://github.com/new/tool/releases/latest\\r\\nHTTP/2 302\\r\\nlocation: https://github.com/new/tool/releases/tag/v1.2.3\\r\\n' ;;
+    *releases/latest*) printf 'HTTP/2 301\\r\\nlocation: https://github.com/new/tool/releases/latest\\r\\n' ;;
     *api.github.com*)
         echo '{'
         echo '  "tag_name": "v1.2.3",'
-        echo '  "assets": [{ "name": "tool_1.2.3.tar.gz", "digest": "sha256:'"\$(cat "${work}/release/sum")"'" }]'
+        echo '  "assets": [{ "name": "tool_1.2.3.tar.gz", "digest": "sha256:'"\$(cat "${work}/release/sum")"'" },'
+        echo '    { "name": "plain", "digest": "sha256:'"\$(sha256sum "${work}/release/tool" | cut -d' ' -f1)"'" }]'
         echo '}' ;;
+    */plain*) cp "${work}/release/tool" "\${last}" ;;
     *) cp "${work}/release/tool_1.2.3.tar.gz" "\${last}" ;;
 esac
 EOF
@@ -273,6 +288,26 @@ check 'and is not installed' test ! -e "${work}/tools/tool"
 sha256sum "${work}/release/tool_1.2.3.tar.gz" | cut -d' ' -f1 > "${work}/release/sum"
 check 'with the right one, it is installed' install_tool
 check 'and works' test "$("${work}/tools/tool")" = 'tool 1.2.3'
+check 'it is not downloaded again' setup_lib 'github_download() { exit 1; }; release_binary owner/tool tool "tool_@V@.tar.gz" "$HOME/tools"'
+check 'a program that is no archive is installed as well' setup_lib 'release_binary owner/tool plain plain "$HOME/tools"'
+check 'and works, too' test "$("${work}/tools/plain")" = 'tool 1.2.3'
+
+# good is there already, from a package with another name.
+cat > "${work}/setup-bin/pacman" <<'EOF'
+#!/bin/sh
+case "$1" in
+    -Slq) printf 'good\nnew\n' ;;
+    -T) shift; for p; do [ "$p" = good ] || { echo "$p"; missing=1; }; done; [ -z "$missing" ] || exit 127 ;;
+    -Q) exit 1 ;;
+    *) echo "$*" >> "$HOME/pacman.log" ;;
+esac
+EOF
+printf '#!/bin/sh\necho "$*" >> "$HOME/yay.log"\n' > "${work}/setup-bin/yay"
+chmod +x "${work}/setup-bin/pacman" "${work}/setup-bin/yay"
+check 'packages of Arch are installed' setup_lib 'pacman_install_available good new; pacman_install_available good; aur_install good-bin new-bin'
+check 'but not what another package has already' test "$(cat "${work}/pacman.log")" = '-S --needed --noconfirm new'
+check 'nor from the AUR' not grep -q good "${work}/yay.log"
+rm "${work}/setup-bin/pacman" "${work}/setup-bin/yay"
 
 # ssh here knows only some of the algorithms.
 printf '#!/bin/sh\ncase "$2" in kex) echo new-kex ;; key) echo ssh-ed25519 ;; cipher) echo aes ;; esac\n' > "${work}/setup-bin/ssh"

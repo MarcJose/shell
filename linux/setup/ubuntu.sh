@@ -24,7 +24,7 @@ readonly SETUP_DIR DOTFILES_DIR
 
 SETUP_DISTRO=ubuntu
 # The order is the dependency: sources before packages, packages before services.
-MODULES=(base repos packages tools system ssh wsl docker web ibm-odbc user toolchains security ai)
+MODULES=(base repos packages tools system ssh wsl docker web ibm-odbc user toolchains security ai pentest apps)
 
 usage() { sed -n '3,16{/^#===/d;s/^# \{0,1\}//p}' "${BASH_SOURCE[0]}"; }
 

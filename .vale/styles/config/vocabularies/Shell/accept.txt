@@ -31,3 +31,7 @@ Xbox
 Gitleaks
 Semgrep
 TruffleHog
+Metasploit
+Nikto
+sqlmap
+ffuf
