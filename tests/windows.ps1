@@ -65,6 +65,29 @@ Assert-That 'WSL: Arch Linux goes on with its setup' (-not ((Get-WslNextStep 'ar
 Assert-That 'WSL: another one goes on with install.sh' ((Get-WslNextStep 'Debian')[-1] -like '*/install.sh --release')
 Remove-Item Function:\Read-Host
 
+# winget cannot update some packages of the user as administrator, so only the machine part is elevated.
+$profileAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'windows/profile.ps1'), [ref]$null, [ref]$null)
+$profileAst.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -like 'Update-*Software' }, $true) |
+    ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+$calls = New-Object Collections.ArrayList
+$elevated = $false
+function Test-Admin { $elevated }
+function Assert-Admin { if (-not $elevated) { throw 'not elevated' } }
+function Test-CommandExists([string]$Command) { $Command -in 'winget', 'sudo.exe', 'Update-PSResource' }
+function Get-Module { }
+function Update-PSResource { [void]$calls.Add('modules') }
+function winget { [void]$calls.Add("winget $args") }
+function sudo.exe { [void]$calls.Add("sudo $($args[-1])") }
+Update-AllSoftware *> $null
+Assert-That 'Updates: a normal window elevates only the machine part' ($calls[0] -eq 'sudo Update-MachineSoftware' -and $calls.Count -eq 3)
+Assert-That 'Updates: then the packages and modules of the user' ($calls[1] -like 'winget upgrade --all*' -and $calls[1] -notlike '*--scope*' -and $calls[2] -eq 'modules')
+$calls.Clear()
+$elevated = $true
+Update-AllSoftware *> $null
+Assert-That 'Updates: as administrator, only packages of the machine' ($calls.Count -eq 1 -and $calls[0] -like 'winget upgrade --all --scope machine*')
+'Test-Admin', 'Assert-Admin', 'Test-CommandExists', 'Get-Module', 'Update-PSResource', 'winget', 'sudo.exe' |
+    ForEach-Object { Remove-Item "Function:\$_" }
+
 if ($Install) {
     # Git and gpg report progress on stderr, which 5.1 would turn into errors.
     $ErrorActionPreference = 'Continue'

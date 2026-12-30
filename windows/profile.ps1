@@ -102,8 +102,41 @@ $global:DotfilesHasGit = Test-CommandExists git
 #==============================================================================
 # Maintenance
 #==============================================================================
-# Windows Update (module PSWindowsUpdate), winget packages and PowerShell modules.
+# Windows Update (module PSWindowsUpdate), winget packages and PowerShell modules. Start it in a
+# normal window: it asks for admin rights only for what belongs to the machine.
 function Update-AllSoftware {
+    if (Test-Admin) {
+        Update-MachineSoftware
+        Write-Warning 'Packages and modules of your user are left out, because winget cannot update some of them as administrator. Run Update-AllSoftware in a normal window for all of them.'
+        return
+    }
+
+    # First as administrator, so that the installers of the machine do not ask one by one.
+    $shell = (Get-Process -Id $PID).Path
+    try {
+        if (Test-CommandExists sudo.exe) {
+            sudo.exe $shell -Command Update-MachineSoftware
+        } else {
+            Start-Process $shell -Verb RunAs -Wait -ArgumentList '-Command', 'Update-MachineSoftware'
+        }
+    } catch {
+        Write-Warning "The part for the machine did not run: $($_.Exception.Message)"
+    }
+
+    if (Test-CommandExists winget) {
+        # Without --scope user: that leaves out packages whose manifest does not name a scope.
+        Write-Host 'Updating the remaining winget packages...'
+        winget upgrade --all --silent --include-unknown --accept-source-agreements --accept-package-agreements
+    }
+
+    if (Test-CommandExists Update-PSResource) {
+        Write-Host 'Updating PowerShell modules...'
+        Update-PSResource -Scope CurrentUser -AcceptLicense -ErrorAction Continue
+    }
+}
+
+# The part of Update-AllSoftware that needs admin rights.
+function Update-MachineSoftware {
     Assert-Admin
     if (Get-Module -ListAvailable -Name PSWindowsUpdate) {
         Write-Host 'Checking for Windows updates...'
@@ -114,13 +147,8 @@ function Update-AllSoftware {
     }
 
     if (Test-CommandExists winget) {
-        Write-Host 'Updating winget packages...'
-        winget upgrade --all --silent --include-unknown --accept-source-agreements --accept-package-agreements
-    }
-
-    if (Test-CommandExists Update-PSResource) {
-        Write-Host 'Updating PowerShell modules...'
-        Update-PSResource -Scope CurrentUser -AcceptLicense -ErrorAction Continue
+        Write-Host 'Updating winget packages of the machine...'
+        winget upgrade --all --scope machine --silent --include-unknown --accept-source-agreements --accept-package-agreements
     }
 }
 
