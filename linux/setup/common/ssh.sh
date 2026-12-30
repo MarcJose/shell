@@ -14,12 +14,20 @@ if [[ -n "${SSH_ALLOW_FROM:-}" ]]; then
     ssh_allow_users="${SETUP_USER}@${SSH_ALLOW_FROM//,/ ${SETUP_USER}@}"
 fi
 
-# Create host keys only if they are missing or RSA is shorter than 4096 bits; otherwise the
-# fingerprints change on every run and all clients warn.
+# Create host keys only if they are missing, RSA is shorter than 4096 bits or ECDSA
+# than 521; otherwise the fingerprints change on every run and all clients warn.
 if [[ ! -f /etc/ssh/ssh_host_ed25519_key ]]; then
     sudo ssh-keygen -q -t ed25519 -a 100 -f /etc/ssh/ssh_host_ed25519_key -N '' -C ''
     info 'new host key: ed25519'
 fi
+# The package of Ubuntu creates one with 256 bits, which HostKeyAlgorithms does not allow.
+ecdsa_bits="$(sudo ssh-keygen -l -f /etc/ssh/ssh_host_ecdsa_key 2>/dev/null | awk '{print $1}' || true)"
+if [[ -z "${ecdsa_bits}" || "${ecdsa_bits}" -lt 521 ]]; then
+    sudo rm -f /etc/ssh/ssh_host_ecdsa_key /etc/ssh/ssh_host_ecdsa_key.pub
+    sudo ssh-keygen -q -t ecdsa -b 521 -a 100 -f /etc/ssh/ssh_host_ecdsa_key -N '' -C ''
+    info 'new host key: ECDSA 521'
+fi
+unset ecdsa_bits
 if [[ ! -f /etc/ssh/ssh_host_mldsa44_ed25519_key ]] && ssh -Q key | grep -xF ssh-mldsa44-ed25519 >/dev/null; then
     sudo ssh-keygen -q -t mldsa44-ed25519 -a 100 -f /etc/ssh/ssh_host_mldsa44_ed25519_key -N '' -C ''
     info 'new host key of type ML-DSA'
