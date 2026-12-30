@@ -190,7 +190,7 @@ The steps of `user.ps1`, for your user:
 
 | Step | What it does |
 |---|---|
-| `packages` | installs PowerShell 7, `fd` and `delta` |
+| `packages` | installs PowerShell 7, `fd`, `delta`, `zoxide`, `ripgrep`, `bat`, `git-crypt` and `npiperelay` |
 | `modules` | installs `PSWindowsUpdate` and `PSFzf` for both versions of PowerShell |
 | `vscode` | installs extensions of VS Code |
 | `sshconfig` | adds post-quantum `KexAlgorithms` to `~/.ssh/config` |

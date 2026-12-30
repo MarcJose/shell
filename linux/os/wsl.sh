@@ -33,7 +33,7 @@ if [ -x "${__win_openssh}/ssh.exe" ]; then
 fi
 
 # npiperelay comes through winget (albertony.npiperelay, see
-# windows/configuration.winget) into WinGet\Packages, for the machine or the Windows
+# windows/user.ps1) into WinGet\Packages, for the machine or the Windows
 # user depending on the scope; the old path from install.ps1 comes last. Search only
 # the user's own Windows profile, never C:\Users\*: otherwise another Windows user
 # could put an npiperelay.exe there, which this shell would then run.

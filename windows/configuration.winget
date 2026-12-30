@@ -16,8 +16,9 @@ properties:
   configurationVersion: 0.2.0
   resources:
     #--- Shell and terminal -----------------------------------------------------
-    # PowerShell 7, fd and delta are per-user packages: winget refuses them in an
-    # elevated session, so windows/user.ps1 installs them.
+    # PowerShell 7 and the portable packages (fd, zoxide, npiperelay and others) are not
+    # here: winget refuses packages of a user in an elevated session, so
+    # windows/user.ps1 installs them.
     # The runtime comes first, other packages (KeePassXC) need it.
     - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: vcredist
@@ -40,27 +41,6 @@ properties:
       settings:
         id: junegunn.fzf
         source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: zoxide
-      directives:
-        description: zoxide (smarter cd, same as in zsh)
-      settings:
-        id: ajeetdsouza.zoxide
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: ripgrep
-      directives:
-        description: ripgrep
-      settings:
-        id: BurntSushi.ripgrep.MSVC
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: bat
-      directives:
-        description: bat
-      settings:
-        id: sharkdp.bat
-        source: winget
 
     #--- Git, SSH, GnuPG --------------------------------------------------------
     - resource: Microsoft.WinGet.DSC/WinGetPackage
@@ -69,13 +49,6 @@ properties:
         description: Git for Windows (includes Git LFS and Git Credential Manager)
       settings:
         id: Git.Git
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: git-crypt
-      directives:
-        description: git-crypt
-      settings:
-        id: AGWA.git-crypt
         source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: gnupg
@@ -90,13 +63,6 @@ properties:
         description: OpenSSH (newer than the Windows feature; ssh-agent for WSL)
       settings:
         id: Microsoft.OpenSSH.Preview
-        source: winget
-    - resource: Microsoft.WinGet.DSC/WinGetPackage
-      id: npiperelay
-      directives:
-        description: npiperelay (forwards the Windows ssh-agent into WSL)
-      settings:
-        id: albertony.npiperelay
         source: winget
     - resource: Microsoft.WinGet.DSC/WinGetPackage
       id: keepassxc

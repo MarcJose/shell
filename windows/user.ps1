@@ -8,7 +8,7 @@
     can run again.
 
     Steps (skip any with -Skip):
-      packages     PowerShell 7, fd and delta (winget, for this user)
+      packages     PowerShell 7 and command line tools, such as fd and zoxide (winget, for this user)
       modules      PowerShell modules: PSWindowsUpdate, PSFzf
       vscode       VS Code extensions
       sshconfig    post-quantum KexAlgorithms in ~/.ssh/config
@@ -69,11 +69,22 @@ function Set-RegistryValue {
 #==============================================================================
 Invoke-Step packages {
     # Packages for this user only. PowerShell is MSIX, provisioning it for all users
-    # is often blocked by policy (access denied); winget refuses fd and delta in an
-    # elevated session. Everything else: configuration.winget.
+    # is often blocked by policy (access denied); winget refuses portable
+    # packages, which are the others here, in an elevated session (0x8A15007D). Everything
+    # else: configuration.winget.
     # 0x8A15002B: no newer version available, 0x8A150061: already installed
     $failed = @()
-    foreach ($id in 'Microsoft.PowerShell', 'sharkdp.fd', 'dandavison.delta') {
+    $packages = @(
+        'Microsoft.PowerShell'
+        'sharkdp.fd'
+        'dandavison.delta'
+        'ajeetdsouza.zoxide'
+        'BurntSushi.ripgrep.MSVC'
+        'sharkdp.bat'
+        'AGWA.git-crypt'
+        'albertony.npiperelay'                  # forwards the Windows ssh-agent into WSL
+    )
+    foreach ($id in $packages) {
         try {
             Invoke-Native winget @('install', '--exact', '--id', $id, '--source', 'winget',
                 '--scope', 'user', '--silent', '--accept-source-agreements', '--accept-package-agreements',

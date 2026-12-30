@@ -9,6 +9,11 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - On Linux, open terminals say at the next prompt that an update was installed, and that `exec zsh`
   loads it. Before, only the next terminal showed the update.
 
+### Fixed
+
+- On Windows, the setup installs `zoxide`, `ripgrep`, `bat`, `git-crypt` and `npiperelay`. Before,
+  winget refused them in the elevated window of `setup.ps1`; now `user.ps1` installs them.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added

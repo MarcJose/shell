@@ -38,6 +38,13 @@ foreach ($script in $scripts) {
     Assert-That "$($script.Name): PSScriptAnalyzer" ($findings.Count -eq 0)
 }
 
+# winget refuses portable packages in an elevated session, so setup.ps1 cannot install them.
+$machinePackages = [IO.File]::ReadAllText((Join-Path $root 'windows/configuration.winget'))
+$userSetup = [IO.File]::ReadAllText((Join-Path $root 'windows/user.ps1'))
+foreach ($id in 'sharkdp.fd', 'dandavison.delta', 'ajeetdsouza.zoxide', 'BurntSushi.ripgrep.MSVC', 'sharkdp.bat', 'AGWA.git-crypt', 'albertony.npiperelay') {
+    Assert-That "${id}: installed by user.ps1, not elevated" ($userSetup.Contains("'$id'") -and -not $machinePackages.Contains("id: $id"))
+}
+
 # The choice of the WSL distribution, with answers in place of the keyboard.
 . (Join-Path $root 'windows/wsl.ps1')
 $answers = New-Object Collections.Queue
