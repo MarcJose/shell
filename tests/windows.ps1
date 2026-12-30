@@ -78,14 +78,22 @@ function Get-Module { }
 function Update-PSResource { [void]$calls.Add('modules') }
 function winget { [void]$calls.Add("winget $args") }
 function sudo.exe { [void]$calls.Add("sudo $($args[-1])") }
+$sudoMode = 3
+function Get-ItemProperty { [PSCustomObject]@{ Enabled = $sudoMode } }
+function Start-Process { [void]$calls.Add("window $args") }
 Update-AllSoftware *> $null
 Assert-That 'Updates: a normal window elevates only the machine part' ($calls[0] -eq 'sudo Update-MachineSoftware' -and $calls.Count -eq 3)
 Assert-That 'Updates: then the packages and modules of the user' ($calls[1] -like 'winget upgrade --all*' -and $calls[1] -notlike '*--scope*' -and $calls[2] -eq 'modules')
+foreach ($sudoMode in 0, 1) {
+    $calls.Clear()
+    Update-AllSoftware *> $null
+    Assert-That "Updates: with sudo in mode $sudoMode, the new window stays open" ($calls[0] -like 'window *-NoExit*Update-MachineSoftware*' -and $calls.Count -eq 3)
+}
 $calls.Clear()
 $elevated = $true
 Update-AllSoftware *> $null
 Assert-That 'Updates: as administrator, only packages of the machine' ($calls.Count -eq 1 -and $calls[0] -like 'winget upgrade --all --scope machine*')
-'Test-Admin', 'Assert-Admin', 'Test-CommandExists', 'Get-Module', 'Update-PSResource', 'winget', 'sudo.exe' |
+'Test-Admin', 'Assert-Admin', 'Test-CommandExists', 'Get-Module', 'Update-PSResource', 'winget', 'sudo.exe', 'Get-ItemProperty', 'Start-Process' |
     ForEach-Object { Remove-Item "Function:\$_" }
 
 if ($Install) {

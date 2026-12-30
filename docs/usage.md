@@ -301,7 +301,8 @@ Two settings go there as well:
 
 These are the updates of shell itself. For all other programs, there is `update` on Linux, and `Update-AllSoftware`
 in PowerShell. Start that one in a normal window: it asks for admin rights only for Windows and the packages of the
-machine, because winget cannot update some packages of your user as administrator. On Arch, `update` also builds
+machine, because winget cannot update some packages of your user as administrator. Unless `sudo` of
+Windows works in the same window, that part gets a window of its own, which stays open until you close it. On Arch, `update` also builds
 packages from the AUR that end in `-git` again if their project has changed. Those that you installed
 without `yay` count only after `yay -Y --gendb`, which is needed once.
 
