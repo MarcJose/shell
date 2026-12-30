@@ -36,7 +36,7 @@ texts() {
 }
 
 tests() {
-    need git gpg script zsh
+    need git gpg jq script zsh
     tests/linux.sh
 }
 

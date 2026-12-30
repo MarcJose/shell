@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests install.sh, update.sh and migrate.zsh in an empty home folder, with a signing key made for
-# the test and a local repository in place of GitHub. Needs git, gpg, zsh and script (util-linux).
+# the test and a local repository in place of GitHub. Needs git, gpg, jq, zsh and script (util-linux).
 #
 #   tests/linux.sh
 set -euo pipefail
@@ -207,6 +207,129 @@ update
 check 'without them, the update goes on' at_release v0.3.0
 
 #------------------------------------------------------------------------------
+echo '== Setup of a machine'
+#------------------------------------------------------------------------------
+# Every module needs a file, and its second line is the description.
+for distribution in ubuntu arch; do
+    "${root}/linux/setup/${distribution}.sh" --list > "${work}/list.out" 2>&1 && status=0 || status=$?
+    check "${distribution}.sh finds all modules" test "${status}" = 0
+    check 'and each has a description' not grep -qE '^[^ ]+ *$|No such file' "${work}/list.out"
+done
+
+# In a terminal that has loaded the profile before the folder was there.
+new_home
+# shellcheck disable=SC2016
+check 'the setup finds programs in ~/.local/bin' bash -c '
+    . "$1/linux/profile"
+    set -- "$1" --list
+    SETUP_DIR="$1/linux/setup" DOTFILES_DIR="$1" SETUP_DISTRO=arch MODULES=()
+    trap "[[ :\${PATH}: == *:\${HOME}/.local/bin:* ]] || kill -TERM \$\$" EXIT
+    shift
+    . "${SETUP_DIR}/run.sh"' - "${root}"
+
+# setup_lib <commands>: runs them like a module, with fakes of apt. One package cannot be downloaded.
+mkdir -p "${work}/setup-bin"
+printf '#!/bin/sh\nexec env "$@"\n' > "${work}/setup-bin/sudo"
+printf '#!/bin/sh\nprintf "good\\nbroken\\nlast\\n"\n' > "${work}/setup-bin/apt-cache"
+printf '#!/bin/sh\ncase "$*" in *broken*) exit 100 ;; esac\necho "$*" >> "%s"\n' "${work}/apt.log" > "${work}/setup-bin/apt-get"
+printf '#!/bin/sh\nexit 6\n' > "${work}/setup-bin/curl"
+printf '#!/bin/sh\necho amd64\n' > "${work}/setup-bin/dpkg"
+chmod +x "${work}"/setup-bin/*
+setup_lib() {
+    : > "${work}/apt.log"
+    PATH="${work}/setup-bin:${PATH}" SETUP_FILES="${root}/linux/setup/files" HOME="${work}" bash -Eeuo pipefail -c '
+        shopt -s lastpipe
+        ASSUME_YES=true FILE_CHANGED=false WARNINGS=()
+        . "$1/linux/setup/lib.sh"
+        eval "$2"' - "${root}" "$1" > "${work}/setup.out" 2>&1
+}
+check 'a vendor package that fails does not stop the setup' setup_lib 'apt_install_vendor good broken last'
+check 'it is reported' grep -q 'Not installed: broken' "${work}/setup.out"
+check 'and the others are installed' test "$(grep -cE ' install (good|last)$' "${work}/apt.log")" = 2
+check 'a source without its key does not stop the setup' setup_lib 'apt_repo test https://example.org/key https://example.org stable'
+# add_repo <key>: apt_repo without root, with this file as the key.
+printf '\231\001binary' > "${work}/binary.key"
+printf -- '-----BEGIN PGP PUBLIC KEY BLOCK-----\n' > "${work}/text.key"
+add_repo() {
+    setup_lib "curl() { cp '${work}/$1' \"\${@: -1}\"; }; sudo() { :; }; write_file() { cat > \"\$HOME/test.sources\"; }
+        apt_repo test https://example.org/key https://example.org stable"
+}
+check 'a binary key of a source is a .gpg file' add_repo binary.key
+check 'as apt wants it' grep -q '^Signed-By: .*/test\.gpg$' "${work}/test.sources"
+check 'a key in text is an .asc file' add_repo text.key
+check 'as apt wants it, too' grep -q '^Signed-By: .*/test\.asc$' "${work}/test.sources"
+check 'a failed download can be handled' setup_lib 'if download_verified https://example.org/file "$HOME/file" 0; then exit 1; fi'
+
+# A release on GitHub, whose file has another checksum the second time.
+mkdir -p "${work}/release"
+printf '#!/bin/sh\necho tool 1.2.3\n' > "${work}/release/tool"
+chmod +x "${work}/release/tool"
+tar -C "${work}/release" -czf "${work}/release/tool_1.2.3.tar.gz" tool
+cat > "${work}/setup-bin/curl" <<EOF
+#!/bin/sh
+for last; do :; done
+case "\$*" in
+    *-*L*releases/latest*) printf 'HTTP/2 301\\r\\nlocation: https://github.com/new/tool/releases/latest\\r\\nHTTP/2 302\\r\\nlocation: https://github.com/new/tool/releases/tag/v1.2.3\\r\\n' ;;
+    *releases/latest*) printf 'HTTP/2 301\\r\\nlocation: https://github.com/new/tool/releases/latest\\r\\n' ;;
+    *api.github.com*)
+        echo '{'
+        echo '  "tag_name": "v1.2.3",'
+        echo '  "assets": [{ "name": "tool_1.2.3.tar.gz", "digest": "sha256:'"\$(cat "${work}/release/sum")"'" },'
+        echo '    { "name": "plain", "digest": "sha256:'"\$(sha256sum "${work}/release/tool" | cut -d' ' -f1)"'" }]'
+        echo '}' ;;
+    */plain*) cp "${work}/release/tool" "\${last}" ;;
+    *) cp "${work}/release/tool_1.2.3.tar.gz" "\${last}" ;;
+esac
+EOF
+install_tool() { setup_lib 'release_binary owner/tool tool "tool_@V@.tar.gz" "$HOME/tools"'; }
+echo 0000 > "${work}/release/sum"
+check 'a program with a wrong checksum stops the setup' not install_tool
+check 'and is not installed' test ! -e "${work}/tools/tool"
+sha256sum "${work}/release/tool_1.2.3.tar.gz" | cut -d' ' -f1 > "${work}/release/sum"
+check 'with the right one, it is installed' install_tool
+check 'and works' test "$("${work}/tools/tool")" = 'tool 1.2.3'
+check 'it is not downloaded again' setup_lib 'github_download() { exit 1; }; release_binary owner/tool tool "tool_@V@.tar.gz" "$HOME/tools"'
+check 'a program that is no archive is installed as well' setup_lib 'release_binary owner/tool plain plain "$HOME/tools"'
+check 'and works, too' test "$("${work}/tools/plain")" = 'tool 1.2.3'
+
+# good is there already, from a package with another name.
+cat > "${work}/setup-bin/pacman" <<'EOF'
+#!/bin/sh
+case "$1" in
+    -Slq) printf 'good\nnew\n' ;;
+    -T) shift; for p; do [ "$p" = good ] || { echo "$p"; missing=1; }; done; [ -z "$missing" ] || exit 127 ;;
+    -Q) exit 1 ;;
+    *) echo "$*" >> "$HOME/pacman.log" ;;
+esac
+EOF
+printf '#!/bin/sh\necho "$*" >> "$HOME/yay.log"\n' > "${work}/setup-bin/yay"
+chmod +x "${work}/setup-bin/pacman" "${work}/setup-bin/yay"
+check 'packages of Arch are installed' setup_lib 'pacman_install_available good new; pacman_install_available good; aur_install good-bin new-bin'
+check 'but not what another package has already' test "$(cat "${work}/pacman.log")" = '-S --needed --noconfirm new'
+check 'nor from the AUR' not grep -q good "${work}/yay.log"
+rm "${work}/setup-bin/pacman" "${work}/setup-bin/yay"
+
+# ssh here knows only some of the algorithms.
+printf '#!/bin/sh\ncase "$2" in kex) echo new-kex ;; key) echo ssh-ed25519 ;; cipher) echo aes ;; esac\n' > "${work}/setup-bin/ssh"
+chmod +x "${work}/setup-bin/ssh"
+check 'algorithms that ssh does not know are left out' setup_lib 'printf "Port 22\n  KexAlgorithms   newer,new-kex\nHostKeyAlgorithms ssh-new,ssh-ed25519,rsa\n" | ssh_known_algorithms > "$HOME/ssh.out"'
+check 'and the rest stays' test "$(cat "${work}/ssh.out")" = "$(printf 'Port 22\n  KexAlgorithms   new-kex\nHostKeyAlgorithms ssh-ed25519')"
+rm "${work}/setup-bin/ssh"
+check 'ssh accepts its configuration' setup_lib 'ssh_known_algorithms < "${SETUP_FILES}/ssh/config" > "$HOME/ssh.conf"; ssh -F "$HOME/ssh.conf" -G github.com'
+check 'with the key for GitHub' grep -q '^identityfile ~/.ssh/id_ecdsa_521$' "${work}/setup.out"
+
+printf ';extension=bz2\nextension=curl\nextension = "gd.so" ; pictures\n extension=/usr/lib/php/modules/intl.so\n' > "${work}/php.ini"
+check 'PHP extensions that are on already are left out' setup_lib 'printf "; list\nextension = bz2\nextension = gd\nextension = intl\nextension = xsl\n" | php_missing_extensions "$HOME/php.ini" > "$HOME/php.out"'
+check 'and the others stay' test "$(cat "${work}/php.out")" = "$(printf '; list\nextension = bz2\nextension = xsl')"
+
+conf="${work}/updatedb.conf"
+check 'plocate gets a configuration before it is installed' setup_lib 'exclude_windows_drives "$HOME/updatedb.conf"'
+check 'that leaves out the drives of Windows' grep -q '^PRUNEFS="9p ' "${conf}"
+printf 'PRUNEPATHS="/mine"\nPRUNEFS = "nfs tmpfs"\n' > "${conf}"
+setup_lib 'exclude_windows_drives "$HOME/updatedb.conf"; exclude_windows_drives "$HOME/updatedb.conf"'
+check 'an existing one keeps its other settings' test "$(cat "${conf}")" = "$(printf 'PRUNEPATHS="/mine"\nPRUNEFS = "9p nfs tmpfs"')"
+
+#------------------------------------------------------------------------------
 echo '== Welcome message'
 #------------------------------------------------------------------------------
 fake="$(mktemp -d -p "${work}")"
@@ -266,6 +389,41 @@ check 'on Ubuntu in WSL, update calls apt' wsl_update apt
 touch "${work}/arch-release"
 check 'on Arch in WSL, update calls pacman' wsl_update pacman
 
+# OpenSSH of Windows and Linux as fakes; ss names the sockets that listen.
+mkdir -p "${work}/wsl-bin" "${work}/windows/Program Files/OpenSSH"
+for file in "${work}"/wsl-bin/{ssh,scp,sftp} "${work}/windows/Program Files/OpenSSH"/{ssh,scp,sftp,ssh-add}.exe; do
+    printf '#!/bin/sh\n' > "${file}"
+done
+# wslpath 'C:\' names the drive, and wslpath -u the profile of the user.
+printf '#!/bin/sh\n[ "$1" = -u ] && echo "%s/Users/me" || echo "%s"\n' "${work}/windows" "${work}/windows" > "${work}/wsl-bin/wslpath"
+printf '#!/bin/sh\nprintf "u_str LISTEN 0 4096 %%s 1 * 0\\n" "%s" "%s"\n' "${work}/listening.sock" "${work}/other.sock" > "${work}/wsl-bin/ss"
+printf '#!/bin/sh\n' > "${work}/wsl-bin/socat"
+# As after the setup of Ubuntu, the PATH does not lead to the programs of Windows.
+printf '#!/bin/sh\nexit 1\n' > "${work}/wsl-bin/cmd.exe"
+relay="${work}/windows/Users/me/AppData/Local/Microsoft/WinGet/Packages/albertony.npiperelay_test"
+mkdir -p "${work}/windows/Windows/System32" "${relay}"
+printf '#!/bin/sh\necho "C:\\\\Users\\\\me"\n' > "${work}/windows/Windows/System32/cmd.exe"
+printf '#!/bin/sh\n' > "${relay}/npiperelay.exe"
+chmod +x "${work}"/wsl-bin/* "${work}/windows/Program Files/OpenSSH"/* "${work}/windows/Windows/System32/cmd.exe" "${relay}/npiperelay.exe"
+# shellcheck disable=SC2016
+zsh -fc 'zmodload zsh/net/socket; zsocket -l "$1"' - "${work}/listening.sock"
+# wsl_alias <socket> <program>: whether the program is an alias for the one of Windows. With
+# WSL_INTEROP, programs of Windows can start.
+wsl_alias() {
+    # shellcheck disable=SC2016
+    SSH_AUTH_SOCK="${work}/$1" PATH="${work}/wsl-bin:${PATH}" \
+        zsh -fc 'DOTFILES_DIR=$1; . "$1/linux/os/wsl.sh"; alias "$2"' - "${work}/wsl" "$2" | grep -F "$2.exe"
+}
+for program in ssh scp sftp; do
+    check "in WSL, ${program} is that of Linux with an agent socket" not wsl_alias listening.sock "${program}"
+    check "and that of Windows without one" wsl_alias missing.sock "${program}"
+done
+check 'ssh-add stays that of Windows' wsl_alias listening.sock ssh-add
+check 'the socket of another distribution does not count' wsl_alias other.sock ssh
+check 'npiperelay of the Windows user is found without the PATH of Windows' not env WSL_INTEROP=/run/WSL/1_interop \
+    bash -c "work='${work}'; $(declare -f wsl_alias); wsl_alias missing.sock ssh"
+check 'no relay starts where programs of Windows cannot' wsl_alias missing.sock ssh
+
 #------------------------------------------------------------------------------
 echo '== Updates on Arch'
 #------------------------------------------------------------------------------
@@ -277,6 +435,7 @@ upgrade() {
     for program in pacman curl nproc "$@"; do
         printf '#!/bin/sh\necho "%s $1" >> "%s"\n' "${program}" "${work}/calls" > "${tools}/${program}"
     done
+    [[ ! -e "${tools}/yay" ]] || printf '#!/bin/sh\necho "yay $*" >> "%s"\n' "${work}/calls" > "${tools}/yay"
     printf '#!/bin/sh\nexec "$@"\n' > "${tools}/sudo"
     chmod +x "${tools}"/*
     # shellcheck disable=SC2016
@@ -286,7 +445,7 @@ called() { [[ "$(grep -vE '^(curl|nproc) |-Qdtq' "${work}/calls" | paste -sd ' '
 check 'upgrade works without the optional programs' upgrade
 check 'and updates the packages' called 'pacman -Syu pacman -Rns'
 check 'upgrade works with all of them' upgrade yay updatedb pkgfile reflector paccache
-check 'and calls each one' called 'reflector --latest pacman -Syu yay -Sua updatedb  pkgfile --update paccache -rk pacman -Rns'
+check 'and calls each one' called 'reflector --latest pacman -Syu yay -Sua --devel updatedb  pkgfile --update paccache -rk pacman -Rns'
 
 #------------------------------------------------------------------------------
 echo '== migrate.zsh'

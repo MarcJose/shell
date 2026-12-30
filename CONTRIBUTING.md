@@ -19,7 +19,7 @@ tests/check.sh --texts     # license headers and prose
 tests/check.sh --tests     # installation, updates and the switch of old installations
 ```
 
-They need `git`, `gpg`, `reuse`, `script`, `shellcheck`, `vale` and `zsh`. The tests run in an empty
+They need `git`, `gpg`, `jq`, `reuse`, `script`, `shellcheck`, `vale` and `zsh`. The tests run in an empty
 home folder with a key of their own, and never touch your files.
 
 The PowerShell scripts have their own checks, which need the module PSScriptAnalyzer and also run in

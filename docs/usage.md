@@ -2,6 +2,7 @@
 
 - [Linux and WSL](#linux-and-wsl)
 - [Arch Linux in WSL](#arch-linux-in-wsl)
+- [A whole Arch machine](#a-whole-arch-machine)
 - [A whole Ubuntu machine](#a-whole-ubuntu-machine)
 - [Windows 11](#windows-11)
 - [Local settings](#local-settings)
@@ -38,6 +39,16 @@ These are used if they are installed: `fzf`, `fd`, `bat`, `zoxide`,
 In WSL, the aliases for packages, such as `update` and `finstall`, fit the distribution: `pacman` on
 Arch, `apt` on Ubuntu.
 
+In WSL, `ssh`, `scp` and `sftp` are the programs of Linux if a socket in `SSH_AUTH_SOCK` leads to the
+SSH agent of Windows, through `wsl2-ssh-agent` or `socat` with `npiperelay`. Without one, they are
+aliases for the programs of Windows. Those of Linux read `~/.ssh/config` of WSL. To use the hosts of
+Windows as well, put `Include /mnt/c/Users/<name>/.ssh/config` in its first line. Git always uses
+`ssh.exe`.
+
+The `~/.ssh/config` from the setup of Ubuntu or Arch has `IdentitiesOnly yes`, so `ssh` offers only the keys
+whose file it finds in WSL. For a key in the agent of Windows, copy the public key (`.pub`) to
+`~/.ssh` of WSL and name it in an `IdentityFile`; the private key stays in Windows.
+
 On Arch, `update` and `upgrade` also use `yay`, `plocate`, `pkgfile`, `reflector` and `pacman-contrib`, and
 skip those that are not installed.
 
@@ -70,8 +81,36 @@ wsl --terminate archlinux
 wsl -d archlinux
 ```
 
-zsh offers to create a configuration on the first start: answer with `q`. Then clone the repository and
-run `install.sh`, as in [Linux and WSL](#linux-and-wsl). There is no setup of a whole machine for Arch.
+zsh offers to create a configuration on the first start: answer with `q`. Then go on with
+[A whole Arch machine](#a-whole-arch-machine), or for the shell files only, with
+[Linux and WSL](#linux-and-wsl).
+
+## A whole Arch machine
+
+`linux/setup/arch.sh` is the counterpart of the [setup of Ubuntu](#a-whole-ubuntu-machine), with the same
+options. Run it as your normal user:
+
+```sh
+git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
+~/.local/share/dotfiles/linux/setup/arch.sh
+```
+
+It installs the same as on Ubuntu, with these differences:
+
+- The packages come from Arch, under their names there. The JDK is the newest one, not the one with
+  long-term support.
+- Nearly everything comes from the package sources or, through `yay`, from the AUR, so that `update` keeps
+  it up to date. Anybody can upload to the AUR, and nobody checks it. To leave it out, use
+  `--skip aur,ibm-odbc,security,ai,pentest,apps`. Only Semgrep comes from `pipx`, because its
+  package in the AUR does not start; run the module `security` again to update it.
+- Burp Suite, DirBuster, Chromium, Ollama and `arch-audit` are only on Arch.
+- Ollama and PostgreSQL stay off. PostgreSQL needs a data directory before its first start:
+  `sudo -u postgres initdb -D /var/lib/postgres/data`.
+- The SSH server is hardened, but stays off. Turn it on with `sudo systemctl enable --now sshd`.
+- `libpam-tmpdir` is missing.
+
+All distributions in WSL share one network. If Ubuntu and Arch run at the same time, only one of
+them gets the ports of nginx and MariaDB, and two Docker services can get in each other's way.
 
 ## A whole Ubuntu machine
 
@@ -89,28 +128,47 @@ git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
 |---|---|
 | `--list` | shows the modules |
 | `--only web,user` | runs only these modules |
-| `--skip texlive` | runs all but these |
+| `--skip web,docker` | leaves out these modules |
 | `--yes` | takes the defaults instead of asking |
 
 The modules set up:
 
-- packages, and the package sources of Docker, HashiCorp, OpenTofu, Trivy and Kubernetes
+- packages, and the package sources of Docker, HashiCorp, Trivy and Kubernetes
 - hardening of the system and of the SSH server
 - the settings of WSL
 - Docker
 - a web stack of nginx, PHP-FPM, MariaDB and phpMyAdmin, for localhost only
-- TeX Live, which takes several GB
 - the IBM i Access ODBC driver
 - the user environment: SSH, Git, GnuPG and editors
-- Rust, Node.js through nvm, Deno and Bun
+- Rust, and Node.js through nvm
+- Gitleaks, TruffleHog and Semgrep, which find secrets and weak spots in code, and Safe Chain, which keeps
+  malicious npm and pip packages away
+- Claude Code and the GitHub Copilot CLI
+- tools for Kubernetes, clouds and containers, and checks for code and workflows
+- `pentest`: Metasploit, ZAP, sqlmap, Nikto, Nuclei and ffuf, only for systems that you may test
+- `apps`: Firefox and Google Chrome
+
+The last two are large; `--skip pentest,apps` leaves them out.
 
 Every module can run again without changing anything. Packages that the release does not have are
-reported and skipped. Downloads outside of apt are checked: the AWS CLI by its signature, TFLint,
-Deno and Bun by the checksums of their releases, and the unsigned IBM package by the checksum in its
-index. The Session Manager plugin of AWS has none of these, and is only downloaded over HTTPS.
+reported and skipped, and so is what a vendor does not deliver; run the setup again later for these. Downloads outside of apt are checked: the AWS CLI by its signature, TFLint
+and Helm by the checksum of the release, the programs from GitHub by the one that GitHub names, and the unsigned IBM package by the checksum in its index. The
+Session Manager plugin of AWS has none of these, and is only downloaded over HTTPS.
 
 At the end, a fresh clone switches to the newest signed release, so that it updates itself. The setup asks
 first. A clone on another branch, with changes or with commits of its own stays as it is.
+
+A new `~/.ssh/config` allows only post-quantum key exchange, with exceptions for Azure DevOps and AWS. Put
+hosts of your own into `~/.ssh/config.local`. A server that is too old for it, with the message
+`no matching key exchange method found`, needs its own `KexAlgorithms` there.
+
+`ssh` adds a key to the agent when it is first used, on Linux for 8 hours. The agent of Windows, which WSL
+uses as well, knows no time limit and keeps keys even after a restart. Remove them with `ssh-add -D`.
+
+Only the user who runs the setup may log in to the SSH server, with a key and then the password. To limit
+the networks as well, set `SSH_ALLOW_FROM`, for example
+`SSH_ALLOW_FROM=192.168.0.0/16,127.0.0.1 linux/setup/ubuntu.sh --only ssh`. Without it, a later run removes
+the limit. `SSH_PORT` changes the port in the same way.
 
 The setup leaves existing personal files alone, such as `~/.ssh/config` and those of Git, GnuPG, vim,
 AWS and npm. On machines from the old `wsl-ubuntu/setup.sh`, it unlocks `/etc/resolv.conf`, and
@@ -118,6 +176,9 @@ replaces the old package sources, their keys, the link of the Docker socket and 
 with `Defaults insults`.
 
 ### WSL
+
+The setups also install `wsl-open`, `wsl2-ssh-agent` and `wsl-hello-sudo`, which confirms `sudo` with Windows
+Hello. The last one is only in `/opt/wsl-hello-sudo`; run its `install.sh` to turn it on.
 
 `windows\user.ps1` writes these settings. Without it, put them into `%UserProfile%\.wslconfig` on
 Windows:
@@ -190,10 +251,10 @@ The steps of `user.ps1`, for your user:
 
 | Step | What it does |
 |---|---|
-| `packages` | installs PowerShell 7, `fd` and `delta` |
+| `packages` | installs PowerShell 7, `fd`, `delta`, `zoxide`, `ripgrep`, `bat`, `git-crypt` and `npiperelay` |
 | `modules` | installs `PSWindowsUpdate` and `PSFzf` for both versions of PowerShell |
 | `vscode` | installs extensions of VS Code |
-| `sshconfig` | adds post-quantum `KexAlgorithms` to `~/.ssh/config` |
+| `sshconfig` | creates `~/.ssh/config` with post-quantum key exchange, or adds only `KexAlgorithms` to an existing one; your own hosts go into `~/.ssh/config.local` |
 | `preferences` | changes the settings below and restarts Explorer |
 | `profile` | runs `windows\install.ps1 -Release` |
 | `wsl` | writes `.wslconfig`, asks whether you want Ubuntu 26.04 or Arch Linux, and installs it as the default distribution |
@@ -237,6 +298,12 @@ Two settings go there as well:
 | `DOTFILES_AUTO_UPDATE=0` | `$DotfilesAutoUpdate = $false` | the automatic updates |
 
 ## Updates
+
+These are the updates of shell itself. For all other programs, there is `update` on Linux, and `Update-AllSoftware`
+in PowerShell. Start that one in a normal window: it asks for admin rights only for Windows and the packages of the
+machine, because winget cannot update some packages of your user as administrator. On Arch, `update` also builds
+packages from the AUR that end in `-git` again if their project has changed. Those that you installed
+without `yay` count only after `yay -Y --gendb`, which is needed once.
 
 Once per boot, the first interactive shell looks for a new signed release in the background, and the
 next shell shows the result. [architecture.md](architecture.md#how-an-update-decides) has the rules.

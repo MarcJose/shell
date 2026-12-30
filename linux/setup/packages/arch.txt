@@ -1,0 +1,39 @@
+# Packages for Arch Linux, the counterpart of base.txt, dev.txt and vendor.txt.
+# Modules of their own install Docker, the web stack and what is only in the AUR (aur.txt).
+
+# Basic tools
+base-devel bzip2 ca-certificates curl git gnupg lsb-release sudo unzip wget
+
+# Shell and convenience
+zsh zsh-autosuggestions zsh-completions zsh-syntax-highlighting zsh-history-substring-search
+fzf fd bat ripgrep zoxide tree trash-cli cowsay sl tmux screen
+pkgfile plocate reflector pacman-contrib colordiff git-delta jq jc bc hyperfine tokei
+thefuck man-db lsof moreutils pv glow
+
+# Version control and cryptography
+git-crypt git-lfs github-cli pinentry openssl
+
+# Compilers, languages, libraries
+clang cmake lld llvm sccache jdk-openjdk maven perl rustup nvm
+python python-pip python-setuptools python-pipx python-pylint mypy uv unixodbc sqlite postgresql
+# For Node.js from nvm
+libatomic
+# For ibm_db (module ibm-odbc)
+libxcrypt-compat
+
+# Infrastructure
+terraform trivy kubectl kubeadm kubectx helm argocd kubeseal aws-cli-v2 azure-cli vault tflint
+cosign crane act
+
+# Network and analysis (socat: the way to the SSH agent of Windows)
+bind inetutils openldap nmap whois socat iftop iotop htop sysstat pciutils openssh
+
+# Media and documents
+ffmpeg imagemagick graphviz pandoc-cli yt-dlp
+
+# Checks of code and of the system
+actionlint pre-commit shellcheck vale zizmor
+arch-audit gitleaks lynis osv-scanner ssh-audit
+
+# System and editors
+cronie rsync restic nano vim vim-syntastic

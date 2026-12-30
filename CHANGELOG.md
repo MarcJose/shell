@@ -9,6 +9,51 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - On Linux, open terminals say at the next prompt that an update was installed, and that `exec zsh`
   loads it. Before, only the next terminal showed the update.
 
+- `linux/setup/arch.sh` sets up a whole Arch machine, native or in WSL, with the same as the setup of
+  Ubuntu. What Arch does not have comes from the AUR.
+- The setups of Ubuntu and Arch install Gitleaks, TruffleHog, Semgrep, Safe Chain, Claude Code and the
+  GitHub Copilot CLI.
+- They also install tools for Kubernetes and clouds (Helm, Argo CD, `kubeseal`, Azure CLI, Vault, `cosign`,
+  `crane`), checks (`actionlint`, `zizmor`, `shellcheck`, Vale, `pre-commit`, Grype, OSV-Scanner, Snyk, Lynis,
+  `ssh-audit`), `uv`, CMake, `sccache`, PostgreSQL, k6, `restic`, `glow`, the GitHub CLI and more.
+- The new module `pentest` installs Metasploit, ZAP, sqlmap, Nikto, Nuclei and ffuf, and `apps` installs
+  browsers. Leave them out with `--skip pentest,apps`.
+
+### Changed
+
+- In WSL, `ssh`, `scp` and `sftp` are the programs of Linux if a socket leads to the SSH agent of
+  Windows. They read `~/.ssh/config` and `known_hosts` of WSL, no longer those of Windows. Git still
+  uses `ssh.exe`. With `IdentitiesOnly yes`, as after the setup of Ubuntu, they need the public key
+  in WSL.
+- A new `~/.ssh/config` allows only post-quantum key exchange, on Linux and Windows, and reads your own
+  hosts from `~/.ssh/config.local`. An existing one stays as it is.
+- The SSH server allows only post-quantum key exchange as well. Clients older than OpenSSH 8.5 cannot
+  log in any more. On Arch it also has an ML-DSA host key.
+- The settings of the SSH server are in `10-hardening.conf`, before those of cloud images, which could
+  turn on passwords again. An RSA host key below 4096 bits and an ECDSA one below 521 are
+  replaced, so clients that know them warn once.
+- On Arch, PHP no longer warns about modules that are already loaded if `php.ini` turns them on itself.
+- `Update-AllSoftware` starts in a normal window and asks for admin rights only for Windows and the packages of
+  the machine. Before, it ran as administrator, where winget cannot update some packages of the user.
+- On Arch, `update` also updates packages from the AUR that end in `-git`.
+
+### Removed
+
+- The setup of Ubuntu no longer installs TeX Live, OpenTofu, Deno, Bun, `debsecan`, `debsums`,
+  `logwatch`, `needrestart` and `unattended-upgrades`. What is already installed stays.
+
+### Fixed
+
+- On Windows, the setup installs `zoxide`, `ripgrep`, `bat`, `git-crypt` and `npiperelay`. Before,
+  winget refused them in the elevated window of `setup.ps1`; now `user.ps1` installs them.
+- The setup of Ubuntu goes on if a vendor does not answer, and reports what is missing. Before, it
+  stopped, for example at HashiCorp.
+- In WSL, `plocate` leaves out the drives of Windows. Before, its installation read all of `C:`.
+- In WSL, programs reach the tunnels of `ssh -L`. Before, they listened on the localhost of Windows.
+- In WSL, the relay to the SSH agent of Windows also starts if the `PATH` of Windows is not in WSL, as
+  after the setup of Ubuntu, and if another distribution has one already. With systemd, it no longer
+  breaks after the start of WSL.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added

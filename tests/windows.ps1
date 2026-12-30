@@ -38,6 +38,13 @@ foreach ($script in $scripts) {
     Assert-That "$($script.Name): PSScriptAnalyzer" ($findings.Count -eq 0)
 }
 
+# winget refuses portable packages in an elevated session, so setup.ps1 cannot install them.
+$machinePackages = [IO.File]::ReadAllText((Join-Path $root 'windows/configuration.winget'))
+$userSetup = [IO.File]::ReadAllText((Join-Path $root 'windows/user.ps1'))
+foreach ($id in 'sharkdp.fd', 'dandavison.delta', 'ajeetdsouza.zoxide', 'BurntSushi.ripgrep.MSVC', 'sharkdp.bat', 'AGWA.git-crypt', 'albertony.npiperelay') {
+    Assert-That "${id}: installed by user.ps1, not elevated" ($userSetup.Contains("'$id'") -and -not $machinePackages.Contains("id: $id"))
+}
+
 # The choice of the WSL distribution, with answers in place of the keyboard.
 . (Join-Path $root 'windows/wsl.ps1')
 $answers = New-Object Collections.Queue
@@ -54,8 +61,32 @@ Assert-That 'WSL: the parameter needs no question' ((Get-Choice -Wanted 'Debian'
 Assert-That 'WSL: an installed one needs no question' ((Get-Choice -Installed 'docker-desktop', 'archlinux') -eq 'archlinux')
 Assert-That 'WSL: with both, the default stays' ((Get-Choice -Installed 'archlinux', 'Ubuntu-26.04') -eq '')
 Assert-That 'WSL: Ubuntu goes on with its setup' ((Get-WslNextStep 'Ubuntu-26.04')[-1] -like '*/ubuntu.sh')
-Assert-That 'WSL: Arch Linux goes on with install.sh' (-not ((Get-WslNextStep 'archlinux') -match 'ubuntu') -and (Get-WslNextStep 'archlinux')[-1] -like '*/install.sh --release')
+Assert-That 'WSL: Arch Linux goes on with its setup' (-not ((Get-WslNextStep 'archlinux') -match 'ubuntu') -and (Get-WslNextStep 'archlinux')[-1] -like '*/arch.sh')
+Assert-That 'WSL: another one goes on with install.sh' ((Get-WslNextStep 'Debian')[-1] -like '*/install.sh --release')
 Remove-Item Function:\Read-Host
+
+# winget cannot update some packages of the user as administrator, so only the machine part is elevated.
+$profileAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'windows/profile.ps1'), [ref]$null, [ref]$null)
+$profileAst.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -like 'Update-*Software' }, $true) |
+    ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+$calls = New-Object Collections.ArrayList
+$elevated = $false
+function Test-Admin { $elevated }
+function Assert-Admin { if (-not $elevated) { throw 'not elevated' } }
+function Test-CommandExists([string]$Command) { $Command -in 'winget', 'sudo.exe', 'Update-PSResource' }
+function Get-Module { }
+function Update-PSResource { [void]$calls.Add('modules') }
+function winget { [void]$calls.Add("winget $args") }
+function sudo.exe { [void]$calls.Add("sudo $($args[-1])") }
+Update-AllSoftware *> $null
+Assert-That 'Updates: a normal window elevates only the machine part' ($calls[0] -eq 'sudo Update-MachineSoftware' -and $calls.Count -eq 3)
+Assert-That 'Updates: then the packages and modules of the user' ($calls[1] -like 'winget upgrade --all*' -and $calls[1] -notlike '*--scope*' -and $calls[2] -eq 'modules')
+$calls.Clear()
+$elevated = $true
+Update-AllSoftware *> $null
+Assert-That 'Updates: as administrator, only packages of the machine' ($calls.Count -eq 1 -and $calls[0] -like 'winget upgrade --all --scope machine*')
+'Test-Admin', 'Assert-Admin', 'Test-CommandExists', 'Get-Module', 'Update-PSResource', 'winget', 'sudo.exe' |
+    ForEach-Object { Remove-Item "Function:\$_" }
 
 if ($Install) {
     # Git and gpg report progress on stderr, which 5.1 would turn into errors.

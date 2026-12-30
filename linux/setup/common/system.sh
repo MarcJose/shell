@@ -20,19 +20,22 @@ install_file system/sysctl.conf /etc/sysctl.d/90-dev.conf
 sudo sysctl --quiet --load /etc/sysctl.d/90-dev.conf || warn 'The sysctl values take effect after a restart.'
 install_file system/journald.conf /etc/systemd/journald.conf.d/00-journal-size.conf
 
-# sudo-rs (default in 26.04) does not know "Defaults insults" and warns on every call.
+# sudo-rs (default in Ubuntu 26.04) does not know "Defaults insults" and warns on every call.
 # Remove the file of the old setup.
 if [[ -e /etc/sudoers.d/easteregg ]]; then
     sudo rm -f /etc/sudoers.d/easteregg
     info 'removed: /etc/sudoers.d/easteregg'
 fi
-# The rights come from the group sudo (module user); no file for each user is needed.
+# The rights come from the group sudo or wheel; no file for each user is needed.
 
 install_file system/issue /etc/issue
 install_file system/issue /etc/issue.net
 
-sudo systemctl enable --now cron.service sysstat.service >/dev/null 2>&1 \
+cron_service=cron.service
+[[ "${SETUP_DISTRO}" != arch ]] || cron_service=cronie.service
+sudo systemctl enable --now "${cron_service}" sysstat.service >/dev/null 2>&1 \
     || warn 'Cannot enable cron/sysstat (is systemd running?).'
+unset cron_service
 
 # DNS: on WSL, WSL itself resolves names (DNS tunneling), and a resolver of our own
 # would defeat that. Native: systemd-resolved with DoT.

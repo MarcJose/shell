@@ -12,12 +12,15 @@ apt_repo docker \
 apt_repo hashicorp \
     https://apt.releases.hashicorp.com/gpg \
     https://apt.releases.hashicorp.com "${UBUNTU_CODENAME}" main
-apt_repo opentofu \
-    https://packages.opentofu.org/opentofu/tofu/gpgkey \
-    https://packages.opentofu.org/opentofu/tofu/any/ any main
 apt_repo trivy \
     https://aquasecurity.github.io/trivy-repo/deb/public.key \
     https://aquasecurity.github.io/trivy-repo/deb generic main
+apt_repo github-cli \
+    https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+    https://cli.github.com/packages stable main
+apt_repo azure-cli \
+    https://packages.microsoft.com/keys/microsoft.asc \
+    https://packages.microsoft.com/repos/azure-cli "${UBUNTU_CODENAME}" main
 # Flat source: suite "/" and no components.
 apt_repo kubernetes \
     "https://pkgs.k8s.io/core:/stable:/v${K8S_MINOR}/deb/Release.key" \
@@ -36,4 +39,4 @@ for old in /usr/share/keyrings/hashicorp-archive-keyring.gpg /usr/share/keyrings
 done
 unset old
 
-apt_get update
+apt_get update || warn 'Not all package sources could be read.'

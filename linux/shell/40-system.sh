@@ -195,8 +195,8 @@ compress_video() {
 #------------------------------------------------------------------------------
 # Update tools
 #------------------------------------------------------------------------------
-# Update nvm, Node (LTS and current) and npm, and remove old versions.
-update_node() {
+# Update nvm in NVM_DIR to its newest release and load it.
+__update_nvm() {
     echo 'Updating nvm...'
     # Newest release tag instead of master, as nvm itself recommends.
     local nvm_version
@@ -209,6 +209,17 @@ update_node() {
         | PROFILE=/dev/null NVM_DIR="${NVM_DIR}" bash >/dev/null || return
     # shellcheck disable=SC1091
     . "${NVM_DIR}/nvm.sh" >/dev/null || return
+}
+
+# Update nvm, Node (LTS and current) and npm, and remove old versions.
+update_node() {
+    # On Arch, nvm is a package and updates with the system.
+    if [ -r /usr/share/nvm/nvm.sh ]; then
+        # shellcheck disable=SC1091
+        . /usr/share/nvm/nvm.sh >/dev/null || return
+    else
+        __update_nvm || return
+    fi
 
     echo 'Installing latest LTS version...'
     nvm install --lts >/dev/null && nvm install-latest-npm >/dev/null || return

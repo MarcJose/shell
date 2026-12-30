@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends zsh gnupg
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends zsh gnupg jq
       # Others can write to folders of the completion on the runner. zsh asks what to do then, and
       # would take the input of the tests as the answer.
       - run: zsh -fc 'autoload -Uz compaudit; compaudit 2>/dev/null | xargs --no-run-if-empty sudo chmod go-w'

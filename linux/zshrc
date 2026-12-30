@@ -86,7 +86,7 @@ ttyctl -f
 #==============================================================================
 [[ -d "${XDG_CACHE_HOME}/zsh" ]] || mkdir -p "${XDG_CACHE_HOME}/zsh"
 # The user's own completions (deno, rustup) before those of the system.
-fpath=("${XDG_CONFIG_HOME}/zsh/completions"(N/) "${BUN_INSTALL}"(N/) ${fpath})
+fpath=("${XDG_CONFIG_HOME}/zsh/completions"(N/) "${XDG_DATA_HOME}/zsh/plugins/zsh-completions/src"(N/) "${BUN_INSTALL}"(N/) ${fpath})
 
 zstyle ':completion:*' use-cache on
 zstyle ':completion:*' cache-path "${XDG_CACHE_HOME}/zsh/zcompcache"

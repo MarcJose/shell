@@ -18,4 +18,6 @@ alias fsearch='apt-cache search . | sort | fzf --multi --preview "apt-cache show
 alias finstall='apt-cache search . | sort | fzf --multi --preview "apt-cache show {1}" | cut -d " " -f 1 | xargs -ro sudo apt install'
 alias fremove='dpkg-query -W -f="\${Package}\n" | fzf --multi --preview "apt-cache show {}" | xargs -ro sudo apt remove'
 alias funinstall='dpkg-query -W -f="\${Package}\n" | fzf --multi --preview "apt-cache show {}" | xargs -ro sudo apt purge'
+
+command -v thefuck >/dev/null 2>&1 && eval "$(thefuck --alias dammit)"
 true

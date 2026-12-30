@@ -1,37 +1,49 @@
-# SSH client configuration (created once by linux/setup; edit freely)
-# Based on https://www.ssh-audit.com/hardening_guides.html
-# Check with: ssh-audit -c   and   ssh -p 2222 anything@localhost
+# SSH client configuration
 
-# SSH over AWS Session Manager
+# Run once:
+# mkdir -p -m 700 ~/.ssh/cm
+
+# Check security with:
+# ssh-audit -c and ssh -p 2222 anything@localhost
+
+# Generate SSH keys with:
+# Preferred: ssh-keygen -t mldsa44-ed25519 -a 100 -C "" -f ~/.ssh/id_mldsa44_ed25519
+# Fallback 1: ssh-keygen -t ecdsa -a 100 -b 521  -C "" -f ~/.ssh/id_ecdsa_521
+# Fallback 2: ssh-keygen -t rsa -a 100 -b 4096 -C "" -f ~/.ssh/id_rsa_4096
+
+# Your own hosts, which win over the settings below. The file may be missing.
+Include config.local
+
+# SSH over AWS Session Manager. Machines there are often older, so also without post-quantum.
 # Tunnel: ssh i-xxxxxx -L 5555:10.x.x.x:22 (5555 = local port, 22 = remote port)
 Host i-* mi-*
   ProxyCommand sh -c "aws ssm start-session --target %h --document-name AWS-StartSSHSession --parameters 'portNumber=%p'"
+  KexAlgorithms               mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256
 
 Host github.com
-  # Test with: ssh -T git@github.com
   User                        git
   IdentityFile                ~/.ssh/id_ecdsa_521
 
 Host gitlab.com
-  # Test with: ssh -T git@gitlab.com
   User                        git
   IdentityFile                ~/.ssh/id_ecdsa_521
 
 Host *
-  AddKeysToAgent              yes
-  CASignatureAlgorithms       sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
-  Ciphers                     aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
+  AddKeysToAgent              8h
+  CASignatureAlgorithms       ssh-mldsa44-ed25519,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  Ciphers                     aes256-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-gcm@openssh.com,aes128-ctr
   ControlMaster               auto
   ControlPath                 ~/.ssh/cm/%C
-  HostbasedAcceptedAlgorithms ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
-  HostKeyAlgorithms           ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
-  IdentityAgent               /run/user/1000/ssh-agent.socket
+  ControlPersist              10m
+  HostbasedAcceptedAlgorithms ssh-mldsa44-ed25519-cert,ssh-mldsa44-ed25519,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  HostKeyAlgorithms           ssh-mldsa44-ed25519-cert,ssh-mldsa44-ed25519,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  IdentityAgent               @RUNTIME_DIR@/ssh-agent.socket
   IdentitiesOnly              yes
-  KexAlgorithms               mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group18-sha512,diffie-hellman-group16-sha512,diffie-hellman-group-exchange-sha256
+  KexAlgorithms               mlkem768x25519-sha256,mlkem768nistp256-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
   MACs                        hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
   PasswordAuthentication      no
   PreferredAuthentications    publickey,keyboard-interactive
-  PubkeyAcceptedAlgorithms    ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,sk-ssh-ed25519-cert-v01@openssh.com,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
+  PubkeyAcceptedAlgorithms    ssh-mldsa44-ed25519-cert,ssh-mldsa44-ed25519,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,ssh-ed25519,rsa-sha2-512,rsa-sha2-256
   RequiredRSASize             3072
   ServerAliveCountMax         10
   ServerAliveInterval         30
