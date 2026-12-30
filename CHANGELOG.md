@@ -2,13 +2,12 @@
 
 All notable changes to shell. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-30
 
 ### Added
 
 - On Linux, open terminals say at the next prompt that an update was installed, and that `exec zsh`
   loads it. Before, only the next terminal showed the update.
-
 - `linux/setup/arch.sh` sets up a whole Arch machine, native or in WSL, with the same as the setup of
   Ubuntu. What Arch does not have comes from the AUR.
 - The setups of Ubuntu and Arch install Gitleaks, TruffleHog, Semgrep, Safe Chain, Claude Code and the
@@ -32,7 +31,6 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - The settings of the SSH server are in `10-hardening.conf`, before those of cloud images, which could
   turn on passwords again. An RSA host key below 4096 bits and an ECDSA one below 521 are
   replaced, so clients that know them warn once.
-- On Arch, PHP no longer warns about modules that are already loaded if `php.ini` turns them on itself.
 - `Update-AllSoftware` starts in a normal window and asks for admin rights only for Windows and the packages of
   the machine. Before, it ran as administrator, where winget cannot update some packages of the user.
 - On Arch, `update` also updates packages from the AUR that end in `-git`.
