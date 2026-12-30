@@ -2,6 +2,13 @@
 
 All notable changes to shell. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- On Linux, open terminals say at the next prompt that an update was installed, and that `exec zsh`
+  loads it. Before, only the next terminal showed the update.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added

@@ -241,6 +241,9 @@ Two settings go there as well:
 Once per boot, the first interactive shell looks for a new signed release in the background, and the
 next shell shows the result. [architecture.md](architecture.md#how-an-update-decides) has the rules.
 
+A terminal that was open during the update keeps the old version, also the first one after the boot. On
+Linux, it says so at its next prompt: `exec zsh` loads the new version there. New terminals need nothing.
+
 | | Linux | Windows |
 |---|---|---|
 | Update by hand | `linux/update.sh --now` | `windows\update.ps1 -Now` |

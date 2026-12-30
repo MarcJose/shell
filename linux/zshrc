@@ -18,6 +18,10 @@
 #==============================================================================
 # This file is a symlink into the repository; :A resolves it.
 typeset -g DOTFILES_DIR="${${(%):-%x}:A:h:h}"
+# The version that this shell loads, for __dotfiles_update_hint. Read before anything else, so that
+# an update in the meantime counts as new.
+typeset -g __dotfiles_head=''
+[[ -r "${DOTFILES_DIR}/.git/HEAD" ]] && __dotfiles_head="$(< "${DOTFILES_DIR}/.git/HEAD")"
 
 if [[ -n "${WSL_DISTRO_NAME:-}" || -e /proc/sys/fs/binfmt_misc/WSLInterop ]]; then
     typeset -g DOTFILES_OS=wsl
@@ -323,6 +327,18 @@ __dotfiles_update_check() {
     "${DOTFILES_DIR}/linux/update.sh" --auto >/dev/null 2>&1 &!
 }
 __dotfiles_update_check
+
+# An open shell keeps the old version after an update. Say so once, at the next prompt. Costs no
+# process, as it only reads a file. On a branch, HEAD names the branch and stays the same.
+__dotfiles_update_hint() {
+    local head='' version
+    [[ -r "${DOTFILES_DIR}/.git/HEAD" ]] && head="$(< "${DOTFILES_DIR}/.git/HEAD")"
+    [[ -n "${head}" && "${head}" != "${__dotfiles_head}" ]] || return 0
+    __dotfiles_head="${head}"
+    version="$(git -C "${DOTFILES_DIR}" describe --exact-match --tags --match 'v*' HEAD 2>/dev/null)" || return 0
+    print -r -- "[dotfiles] ${version} is installed. Run \"exec zsh\" to use it in this terminal."
+}
+add-zsh-hook precmd __dotfiles_update_hint
 
 # System information at the start; DOTFILES_WELCOME=0 in ~/.zshrc.local turns it off.
 [[ "${DOTFILES_WELCOME:-1}" == 1 ]] && __welcome
