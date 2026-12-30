@@ -22,16 +22,16 @@ done
 unset file
 
 #--- phpMyAdmin -------------------------------------------------------------------
-# The secret encrypts the password in the cookie; only root and PHP may read it.
+# The secret encrypts the password in the cookie; only root and PHP may read it. sed gets it through
+# stdin, as others can see arguments, and sudo writes them to the log.
 pma_config=/etc/webapps/phpmyadmin/config.inc.php
-if sudo grep -qF "\$cfg['blowfish_secret'] = '';" "${pma_config}"; then
-    pma_secret="$(openssl rand -hex 16)"
-    sudo sed -i "s/^\(\$cfg\['blowfish_secret'\] = \)'';/\1'${pma_secret}';/" "${pma_config}"
-    unset pma_secret
-    info "secret: ${pma_config}"
-fi
 sudo chown root:http "${pma_config}"
 sudo chmod 0640 "${pma_config}"
+if sudo grep -qF "\$cfg['blowfish_secret'] = '';" "${pma_config}"; then
+    printf "s/^\\(\$cfg\\['blowfish_secret'\\] = \\)'';/\\\\1'%s';/\n" "$(openssl rand -hex 16)" \
+        | sudo sed -i -f - "${pma_config}"
+    info "secret: ${pma_config}"
+fi
 unset pma_config
 
 #--- MariaDB ----------------------------------------------------------------------
