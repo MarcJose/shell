@@ -38,6 +38,12 @@ These are used if they are installed: `fzf`, `fd`, `bat`, `zoxide`,
 In WSL, the aliases for packages, such as `update` and `finstall`, fit the distribution: `pacman` on
 Arch, `apt` on Ubuntu.
 
+In WSL, `ssh`, `scp` and `sftp` are the programs of Linux if a socket in `SSH_AUTH_SOCK` leads to the
+SSH agent of Windows, through `wsl2-ssh-agent` or `socat` with `npiperelay`. Without one, they are
+aliases for the programs of Windows. Those of Linux read `~/.ssh/config` of WSL. To use the hosts of
+Windows as well, put `Include /mnt/c/Users/<name>/.ssh/config` in its first line. Git always uses
+`ssh.exe`.
+
 On Arch, `update` and `upgrade` also use `yay`, `plocate`, `pkgfile`, `reflector` and `pacman-contrib`, and
 skip those that are not installed.
 

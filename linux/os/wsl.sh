@@ -4,10 +4,11 @@
 #==============================================================================
 # The keys are in the ssh-agent of Windows (from KeePassXC, for example). There are
 # two ways to it:
-#   1. ssh, scp and so on directly as Windows programs (aliases below); git does the
-#      same through GIT_SSH_COMMAND.
-#   2. For Linux programs that read SSH_AUTH_SOCK: a socket that socat passes on to
-#      the named pipe of the Windows agent through npiperelay.exe.
+#   1. A socket in SSH_AUTH_SOCK that leads to the Windows agent: one that already
+#      listens, such as that of wsl2-ssh-agent, or one that socat passes on to the
+#      named pipe of the agent through npiperelay.exe. ssh, scp and sftp of Linux use it.
+#   2. The Windows programs (aliases below). git always uses them through
+#      GIT_SSH_COMMAND; ssh, scp and sftp only without such a socket.
 
 if [ -r /etc/arch-release ]; then
     # shellcheck source=arch.sh
@@ -22,15 +23,6 @@ fi
 __win_c="$(wslpath 'C:\' 2>/dev/null)"
 __win_c="${__win_c%/}"
 __win_openssh="${__win_c}/Program Files/OpenSSH"
-
-if [ -x "${__win_openssh}/ssh.exe" ]; then
-    for __tool in scp sftp sftp-server ssh ssh-add ssh-agent ssh-keygen ssh-keyscan ssh-pkcs11-helper ssh-shellhost ssh-sk-helper sshd; do
-        # shellcheck disable=SC2139  # The path is to be fixed when it is defined.
-        [ -x "${__win_openssh}/${__tool}.exe" ] && alias "${__tool}=\"${__win_openssh}/${__tool}.exe\""
-    done
-    unset __tool
-    export GIT_SSH_COMMAND="\"${__win_openssh}/ssh.exe\""
-fi
 
 # npiperelay comes through winget (albertony.npiperelay, see
 # windows/user.ps1) into WinGet\Packages, for the machine or the Windows
@@ -75,15 +67,32 @@ __find_npiperelay() {
     return 1
 }
 # Search only if no relay listens on the socket yet (it mostly runs already).
-if [ -n "${SSH_AUTH_SOCK:-}" ] && command -v socat >/dev/null 2>&1 \
-   && ! ss -xl 2>/dev/null | grep -qF -- "${SSH_AUTH_SOCK}"; then
+__agent_socket=false
+if [ -n "${SSH_AUTH_SOCK:-}" ] && ss -xl 2>/dev/null | grep -qF -- "${SSH_AUTH_SOCK}"; then
+    __agent_socket=true
+elif [ -n "${SSH_AUTH_SOCK:-}" ] && command -v socat >/dev/null 2>&1; then
     __npiperelay="$(__find_npiperelay || true)"
     if [ -n "${__npiperelay}" ]; then
         rm -f -- "${SSH_AUTH_SOCK}"
         (setsid socat "UNIX-LISTEN:${SSH_AUTH_SOCK},fork,umask=077" \
             "EXEC:\"${__npiperelay}\" -ei -s //./pipe/openssh-ssh-agent,nofork" &) >/dev/null 2>&1
+        __agent_socket=true
     fi
 fi
+
+# With NAT, the default network of WSL, a tunnel of ssh.exe (ssh -L) listens on the localhost
+# of Windows, which WSL cannot reach. So prefer the programs of Linux if they get to the keys.
+if [ -x "${__win_openssh}/ssh.exe" ]; then
+    for __tool in scp sftp sftp-server ssh ssh-add ssh-agent ssh-keygen ssh-keyscan ssh-pkcs11-helper ssh-shellhost ssh-sk-helper sshd; do
+        case "${__tool}" in
+            scp|sftp|ssh) [ "${__agent_socket}" = true ] && command -v "${__tool}" >/dev/null 2>&1 && continue ;;
+        esac
+        # shellcheck disable=SC2139  # The path is to be fixed when it is defined.
+        [ -x "${__win_openssh}/${__tool}.exe" ] && alias "${__tool}=\"${__win_openssh}/${__tool}.exe\""
+    done
+    unset __tool
+    export GIT_SSH_COMMAND="\"${__win_openssh}/ssh.exe\""
+fi
 unset -f __find_npiperelay __win_userprofile
-unset __win_c __win_openssh __npiperelay
+unset __win_c __win_openssh __npiperelay __agent_socket
 true

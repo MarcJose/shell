@@ -9,6 +9,12 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - On Linux, open terminals say at the next prompt that an update was installed, and that `exec zsh`
   loads it. Before, only the next terminal showed the update.
 
+### Changed
+
+- In WSL, `ssh`, `scp` and `sftp` are the programs of Linux if a socket leads to the SSH agent of
+  Windows. They read `~/.ssh/config` and `known_hosts` of WSL, no longer those of Windows. Git still
+  uses `ssh.exe`.
+
 ### Removed
 
 - The setup of Ubuntu no longer installs TeX Live, OpenTofu, Deno, Bun, `debsecan`, `debsums`,
@@ -18,6 +24,7 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 
 - On Windows, the setup installs `zoxide`, `ripgrep`, `bat`, `git-crypt` and `npiperelay`. Before,
   winget refused them in the elevated window of `setup.ps1`; now `user.ps1` installs them.
+- In WSL, programs reach the tunnels of `ssh -L`. Before, they listened on the localhost of Windows.
 
 ## [1.1.0] - 2026-12-29
 

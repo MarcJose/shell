@@ -266,6 +266,28 @@ check 'on Ubuntu in WSL, update calls apt' wsl_update apt
 touch "${work}/arch-release"
 check 'on Arch in WSL, update calls pacman' wsl_update pacman
 
+# OpenSSH of Windows and Linux as fakes; ss names the sockets that listen.
+mkdir -p "${work}/wsl-bin" "${work}/windows/Program Files/OpenSSH"
+for file in "${work}"/wsl-bin/{ssh,scp,sftp} "${work}/windows/Program Files/OpenSSH"/{ssh,scp,sftp,ssh-add}.exe; do
+    printf '#!/bin/sh\n' > "${file}"
+done
+printf '#!/bin/sh\necho "%s"\n' "${work}/windows" > "${work}/wsl-bin/wslpath"
+printf '#!/bin/sh\necho "u_str LISTEN 0 4096 %s 1 * 0"\n' "${work}/listening.sock" > "${work}/wsl-bin/ss"
+# No relay of the machine that runs the tests.
+printf '#!/bin/sh\nexit 1\n' > "${work}/wsl-bin/cmd.exe"
+chmod +x "${work}"/wsl-bin/* "${work}/windows/Program Files/OpenSSH"/*
+# wsl_alias <socket> <program>: whether the program is an alias for the one of Windows.
+wsl_alias() {
+    # shellcheck disable=SC2016
+    SSH_AUTH_SOCK="${work}/$1" PATH="${work}/wsl-bin:${PATH}" \
+        zsh -fc 'DOTFILES_DIR=$1; . "$1/linux/os/wsl.sh"; alias "$2"' - "${work}/wsl" "$2" | grep -F "$2.exe"
+}
+for program in ssh scp sftp; do
+    check "in WSL, ${program} is that of Linux with an agent socket" not wsl_alias listening.sock "${program}"
+    check "and that of Windows without one" wsl_alias missing.sock "${program}"
+done
+check 'ssh-add stays that of Windows' wsl_alias listening.sock ssh-add
+
 #------------------------------------------------------------------------------
 echo '== Updates on Arch'
 #------------------------------------------------------------------------------
