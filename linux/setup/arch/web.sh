@@ -6,10 +6,17 @@ pacman_install_available nginx mariadb phpmyadmin php php-fpm php-apcu php-cgi p
 
 #--- PHP ------------------------------------------------------------------------
 php_changed=false
-for file in 98-extensions.ini 99-dev.ini; do
-    install_file "php/${file}" "/etc/php/conf.d/${file}"
-    [[ "${FILE_CHANGED}" != true ]] || php_changed=true
+install_file php/99-dev.ini /etc/php/conf.d/99-dev.ini
+[[ "${FILE_CHANGED}" != true ]] || php_changed=true
+# php.ini and other files may turn on some of them already.
+php_ini=(/etc/php/php.ini)
+for file in /etc/php/conf.d/*.ini; do
+    [[ "${file}" == */98-extensions.ini ]] || php_ini+=("${file}")
 done
+php_missing_extensions "${php_ini[@]}" < "${SETUP_FILES}/php/98-extensions.ini" \
+    | write_file /etc/php/conf.d/98-extensions.ini
+[[ "${FILE_CHANGED}" != true ]] || php_changed=true
+unset php_ini
 # These packages have a file of their own, with the extension as a comment.
 for file in apcu igbinary imagick memcached redis; do
     file="/etc/php/conf.d/${file}.ini"

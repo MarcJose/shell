@@ -130,6 +130,21 @@ ssh_known_algorithms() {
         { print }'
 }
 
+# PHP --------------------------------------------------------------------------
+# Leave out the extensions that the given files turn on already; PHP warns about each one that
+# it loads twice. Reads an ini file from stdin.
+php_missing_extensions() {
+    awk '
+        /^[[:space:]]*extension[[:space:]]*=/ {
+            name = $0
+            sub(/^[^=]*=[[:space:]]*/, "", name); sub(/[[:space:]]*(;.*)?$/, "", name)
+            gsub(/"|^.*\/|\.so/, "", name)
+            if (FILENAME != "-") known[name] = 1
+            else if (name in known) next
+        }
+        FILENAME == "-" { print }' "$@" -
+}
+
 # Package sources and packages -------------------------------------------------
 apt_get() {
     sudo DEBIAN_FRONTEND="${DEBIAN_FRONTEND:-noninteractive}" apt-get -y -q \

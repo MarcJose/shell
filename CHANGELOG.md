@@ -27,6 +27,7 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - The settings of the SSH server are in `10-hardening.conf`, before those of cloud images, which could
   turn on passwords again. An RSA host key below 4096 bits and an ECDSA one below 521 are
   replaced, so clients that know them warn once.
+- On Arch, PHP no longer warns about modules that are already loaded if `php.ini` turns them on itself.
 
 ### Removed
 

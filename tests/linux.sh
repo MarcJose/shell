@@ -283,6 +283,10 @@ rm "${work}/setup-bin/ssh"
 check 'ssh accepts its configuration' setup_lib 'ssh_known_algorithms < "${SETUP_FILES}/ssh/config" > "$HOME/ssh.conf"; ssh -F "$HOME/ssh.conf" -G github.com'
 check 'with the key for GitHub' grep -q '^identityfile ~/.ssh/id_ecdsa_521$' "${work}/setup.out"
 
+printf ';extension=bz2\nextension=curl\nextension = "gd.so" ; pictures\n extension=/usr/lib/php/modules/intl.so\n' > "${work}/php.ini"
+check 'PHP extensions that are on already are left out' setup_lib 'printf "; list\nextension = bz2\nextension = gd\nextension = intl\nextension = xsl\n" | php_missing_extensions "$HOME/php.ini" > "$HOME/php.out"'
+check 'and the others stay' test "$(cat "${work}/php.out")" = "$(printf '; list\nextension = bz2\nextension = xsl')"
+
 conf="${work}/updatedb.conf"
 check 'plocate gets a configuration before it is installed' setup_lib 'exclude_windows_drives "$HOME/updatedb.conf"'
 check 'that leaves out the drives of Windows' grep -q '^PRUNEFS="9p ' "${conf}"
