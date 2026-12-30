@@ -36,7 +36,7 @@ __win_userprofile() {
         return 0
     fi
     local profile
-    # With its path: linux/setup/ubuntu/wsl.sh keeps the PATH of Windows out.
+    # With its path: linux/setup/common/wsl.sh keeps the PATH of Windows out.
     profile="$("${__win_c}/Windows/System32/cmd.exe" /d /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')"
     [ -n "${profile}" ] || return 1
     profile="$(wslpath -u "${profile}" 2>/dev/null)" || return 1

@@ -14,7 +14,7 @@ it, and the setup of whole machines. The files in the home folder only lead into
 | `linux/os/*.sh` | package management of Arch and Ubuntu, and the specifics of WSL |
 | `linux/install.sh`, `linux/update.sh` | links and signed updates |
 | `linux/migrate.zsh` | the switch of old installations |
-| `linux/setup/` | the setup of Ubuntu: modules, package lists and templates |
+| `linux/setup/` | the setups of Ubuntu and Arch: modules, package lists and templates |
 | `windows/profile.ps1` | the PowerShell profile |
 | `windows/install.ps1`, `windows/update.ps1` | the profile loader and signed updates |
 | `windows/setup.ps1`, `windows/user.ps1` | the setup of Windows, for the machine and for the user |
@@ -62,10 +62,11 @@ While the clone is not verified, a marker file outside of it says so. If anythin
 clone is deleted, the old environment stays, and the next terminal tries again. The link or loader is
 written only after a valid signature, and so proves that the switch is complete.
 
-## The setup of Ubuntu
+## The setups of Ubuntu and Arch
 
-`linux/setup/ubuntu.sh` runs the modules in `linux/setup/ubuntu/` in a fixed order: package sources
-before packages, and packages before services. The modules share the functions of
+`linux/setup/ubuntu.sh` and `arch.sh` name their modules in a fixed order: package sources before
+packages, and packages before services. `run.sh` runs them, from the folder of the distribution or from
+`common/`, which has what both use; there, `docker-config.sh` and `web-site.sh` are parts of modules. The modules share the functions of
 `linux/setup/lib.sh`, which change only what is not right yet. Templates are in
 `linux/setup/files/`, with placeholders such as `@USER@`.
 

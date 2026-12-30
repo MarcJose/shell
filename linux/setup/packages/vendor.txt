@@ -1,0 +1,2 @@
+# Packages from the vendor sources (module repos), installed one by one.
+terraform trivy kubectl kubeadm kubectx

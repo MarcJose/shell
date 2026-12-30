@@ -1,0 +1,34 @@
+# Packages for Arch Linux, the counterpart of base.txt, dev.txt and vendor.txt.
+# Modules of their own install Docker, the web stack and what is only in the AUR (aur.txt).
+
+# Basic tools
+base-devel bzip2 ca-certificates curl git gnupg lsb-release sudo unzip wget
+
+# Shell and convenience
+zsh zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search
+fzf fd bat ripgrep zoxide tree trash-cli cowsay sl tmux screen
+pkgfile plocate reflector pacman-contrib colordiff git-delta jq jc bc hyperfine tokei
+
+# Version control and cryptography
+git-crypt git-lfs pinentry openssl
+
+# Compilers, languages, libraries
+clang llvm jdk-openjdk maven perl rustup
+python python-pip python-setuptools python-pipx unixodbc sqlite
+# For ibm_db (module ibm-odbc)
+libxcrypt-compat
+
+# Infrastructure
+terraform trivy kubectl kubeadm kubectx aws-cli-v2 tflint
+
+# Network and analysis (socat: the way to the SSH agent of Windows)
+bind inetutils openldap nmap whois socat iftop iotop htop sysstat pciutils openssh
+
+# Media and documents
+ffmpeg imagemagick graphviz
+
+# Security
+gitleaks
+
+# System and editors
+cronie rsync nano vim vim-syntastic

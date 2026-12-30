@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Development and system packages from packages/dev.txt
+# Development and system packages from packages/dev.txt and vendor.txt
 #------------------------------------------------------------------------------
 mapfile -t dev_packages < <(read_package_list dev.txt)
 # No use on WSL: kernel tools of the host. Useful on a native system.
@@ -9,4 +9,8 @@ mapfile -t dev_packages < <(read_package_list dev.txt)
 if ! dpkg -s postfix >/dev/null 2>&1; then
     echo 'postfix postfix/main_mailer_type select Local only' | sudo debconf-set-selections
 fi
+[[ "${IS_WSL}" != true ]] || exclude_windows_drives
 apt_install_available "${dev_packages[@]}"
+mapfile -t vendor_packages < <(read_package_list vendor.txt)
+apt_install_vendor "${vendor_packages[@]}"
+unset vendor_packages

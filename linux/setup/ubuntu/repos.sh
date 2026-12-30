@@ -33,4 +33,4 @@ for old in /usr/share/keyrings/hashicorp-archive-keyring.gpg /usr/share/keyrings
 done
 unset old
 
-apt_get update
+apt_get update || warn 'Not all package sources could be read.'

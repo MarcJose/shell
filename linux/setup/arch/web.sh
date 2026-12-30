@@ -1,0 +1,68 @@
+# shellcheck shell=bash
+# Web stack: nginx, PHP-FPM, MariaDB, phpMyAdmin (for localhost only)
+#------------------------------------------------------------------------------
+pacman_install_available nginx mariadb phpmyadmin php php-fpm php-apcu php-cgi php-dblib php-gd \
+    php-imagick php-memcached php-odbc php-phpdbg php-redis php-snmp php-sqlite php-tidy php-xsl
+
+#--- PHP ------------------------------------------------------------------------
+php_changed=false
+for file in 98-extensions.ini 99-dev.ini; do
+    install_file "php/${file}" "/etc/php/conf.d/${file}"
+    [[ "${FILE_CHANGED}" != true ]] || php_changed=true
+done
+# These packages have a file of their own, with the extension as a comment.
+for file in apcu igbinary imagick memcached redis; do
+    file="/etc/php/conf.d/${file}.ini"
+    if grep -qE '^;[[:space:]]*extension' "${file}" 2>/dev/null; then
+        sudo sed -i -E 's/^;[[:space:]]*(extension)/\1/' "${file}"
+        info "turned on: ${file}"
+        php_changed=true
+    fi
+done
+unset file
+
+#--- phpMyAdmin -------------------------------------------------------------------
+# The secret encrypts the password in the cookie; only root and PHP may read it.
+pma_config=/etc/webapps/phpmyadmin/config.inc.php
+if sudo grep -qF "\$cfg['blowfish_secret'] = '';" "${pma_config}"; then
+    pma_secret="$(openssl rand -hex 16)"
+    sudo sed -i "s/^\(\$cfg\['blowfish_secret'\] = \)'';/\1'${pma_secret}';/" "${pma_config}"
+    unset pma_secret
+    info "secret: ${pma_config}"
+fi
+sudo chown root:http "${pma_config}"
+sudo chmod 0640 "${pma_config}"
+unset pma_config
+
+#--- MariaDB ----------------------------------------------------------------------
+# Without this, MariaDB of Arch listens on all addresses.
+printf '[mysqld]\nbind-address = 127.0.0.1\n' | write_file /etc/my.cnf.d/90-localhost.cnf
+if [[ "${FILE_CHANGED}" == true ]] && have_systemd; then
+    sudo systemctl try-restart mariadb.service
+fi
+if ! sudo test -d /var/lib/mysql/mysql; then
+    sudo mariadb-install-db --user=mysql --basedir=/usr --datadir=/var/lib/mysql --skip-test-db >/dev/null
+    info 'MariaDB: data directory created'
+fi
+
+# The image of Arch for WSL turns off systemd-tmpfiles-setup, which creates the folders of the
+# sockets below /run. Without them, both services fail after a restart; so let them do it.
+for service in php-fpm:php-fpm mariadb:mysqld; do
+    printf '[Service]\nRuntimeDirectory=%s\n' "${service#*:}" \
+        | write_file "/etc/systemd/system/${service%:*}.service.d/runtime-directory.conf"
+    if [[ "${FILE_CHANGED}" == true ]] && have_systemd; then
+        sudo systemctl daemon-reload
+    fi
+done
+unset service
+
+#--- The site -----------------------------------------------------------------------
+sudo install -d -m 0755 /etc/nginx/sites-available /etc/nginx/sites-enabled /var/www/html
+install_file nginx/fastcgi-php.conf /etc/nginx/snippets/fastcgi-php.conf
+[[ -e /etc/nginx/sites-enabled/default ]] || sudo ln -s ../sites-available/default /etc/nginx/sites-enabled/default
+web_user=http
+php_socket=/run/php-fpm/php-fpm.sock
+php_service=php-fpm.service
+phpmyadmin_dir=/usr/share/webapps/phpMyAdmin
+# shellcheck source=../common/web-site.sh
+. "${SETUP_DIR}/common/web-site.sh"

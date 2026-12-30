@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests install.sh, update.sh and migrate.zsh in an empty home folder, with a signing key made for
-# the test and a local repository in place of GitHub. Needs git, gpg, zsh and script (util-linux).
+# the test and a local repository in place of GitHub. Needs git, gpg, jq, zsh and script (util-linux).
 #
 #   tests/linux.sh
 set -euo pipefail
@@ -205,6 +205,81 @@ check 'local changes prevent the update' refused 'Local changes'
 git -C "${data}" checkout -q README.md
 update
 check 'without them, the update goes on' at_release v0.3.0
+
+#------------------------------------------------------------------------------
+echo '== Setup of a machine'
+#------------------------------------------------------------------------------
+# Every module needs a file, and its second line is the description.
+for distribution in ubuntu arch; do
+    "${root}/linux/setup/${distribution}.sh" --list > "${work}/list.out" 2>&1 && status=0 || status=$?
+    check "${distribution}.sh finds all modules" test "${status}" = 0
+    check 'and each has a description' not grep -qE '^[^ ]+ *$|No such file' "${work}/list.out"
+done
+
+# In a terminal that has loaded the profile before the folder was there.
+new_home
+# shellcheck disable=SC2016
+check 'the setup finds programs in ~/.local/bin' bash -c '
+    . "$1/linux/profile"
+    set -- "$1" --list
+    SETUP_DIR="$1/linux/setup" DOTFILES_DIR="$1" SETUP_DISTRO=arch MODULES=()
+    trap "[[ :\${PATH}: == *:\${HOME}/.local/bin:* ]] || kill -TERM \$\$" EXIT
+    shift
+    . "${SETUP_DIR}/run.sh"' - "${root}"
+
+# setup_lib <commands>: runs them like a module, with fakes of apt. One package cannot be downloaded.
+mkdir -p "${work}/setup-bin"
+printf '#!/bin/sh\nexec env "$@"\n' > "${work}/setup-bin/sudo"
+printf '#!/bin/sh\nprintf "good\\nbroken\\nlast\\n"\n' > "${work}/setup-bin/apt-cache"
+printf '#!/bin/sh\ncase "$*" in *broken*) exit 100 ;; esac\necho "$*" >> "%s"\n' "${work}/apt.log" > "${work}/setup-bin/apt-get"
+printf '#!/bin/sh\nexit 6\n' > "${work}/setup-bin/curl"
+printf '#!/bin/sh\necho amd64\n' > "${work}/setup-bin/dpkg"
+chmod +x "${work}"/setup-bin/*
+setup_lib() {
+    : > "${work}/apt.log"
+    PATH="${work}/setup-bin:${PATH}" SETUP_FILES="${root}/linux/setup/files" HOME="${work}" bash -Eeuo pipefail -c '
+        shopt -s lastpipe
+        ASSUME_YES=true FILE_CHANGED=false WARNINGS=()
+        . "$1/linux/setup/lib.sh"
+        eval "$2"' - "${root}" "$1" > "${work}/setup.out" 2>&1
+}
+check 'a vendor package that fails does not stop the setup' setup_lib 'apt_install_vendor good broken last'
+check 'it is reported' grep -q 'Not installed: broken' "${work}/setup.out"
+check 'and the others are installed' test "$(grep -cE ' install (good|last)$' "${work}/apt.log")" = 2
+check 'a source without its key does not stop the setup' setup_lib 'apt_repo test https://example.org/key https://example.org stable'
+check 'a failed download can be handled' setup_lib 'if download_verified https://example.org/file "$HOME/file" 0; then exit 1; fi'
+
+# A release on GitHub, whose file has another checksum the second time.
+mkdir -p "${work}/release"
+printf '#!/bin/sh\necho tool 1.2.3\n' > "${work}/release/tool"
+chmod +x "${work}/release/tool"
+tar -C "${work}/release" -czf "${work}/release/tool_1.2.3.tar.gz" tool
+cat > "${work}/setup-bin/curl" <<EOF
+#!/bin/sh
+for last; do :; done
+case "\$*" in
+    *api.github.com*)
+        echo '{'
+        echo '  "tag_name": "v1.2.3",'
+        echo '  "assets": [{ "name": "tool_1.2.3.tar.gz", "digest": "sha256:'"\$(cat "${work}/release/sum")"'" }]'
+        echo '}' ;;
+    *) cp "${work}/release/tool_1.2.3.tar.gz" "\${last}" ;;
+esac
+EOF
+install_tool() { setup_lib 'release_binary owner/tool tool "tool_@V@.tar.gz" "$HOME/tools"'; }
+echo 0000 > "${work}/release/sum"
+check 'a program with a wrong checksum stops the setup' not install_tool
+check 'and is not installed' test ! -e "${work}/tools/tool"
+sha256sum "${work}/release/tool_1.2.3.tar.gz" | cut -d' ' -f1 > "${work}/release/sum"
+check 'with the right one, it is installed' install_tool
+check 'and works' test "$("${work}/tools/tool")" = 'tool 1.2.3'
+
+conf="${work}/updatedb.conf"
+check 'plocate gets a configuration before it is installed' setup_lib 'exclude_windows_drives "$HOME/updatedb.conf"'
+check 'that leaves out the drives of Windows' grep -q '^PRUNEFS="9p ' "${conf}"
+printf 'PRUNEPATHS="/mine"\nPRUNEFS = "nfs tmpfs"\n' > "${conf}"
+setup_lib 'exclude_windows_drives "$HOME/updatedb.conf"; exclude_windows_drives "$HOME/updatedb.conf"'
+check 'an existing one keeps its other settings' test "$(cat "${conf}")" = "$(printf 'PRUNEPATHS="/mine"\nPRUNEFS = "9p nfs tmpfs"')"
 
 #------------------------------------------------------------------------------
 echo '== Welcome message'

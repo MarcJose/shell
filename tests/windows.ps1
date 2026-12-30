@@ -61,7 +61,8 @@ Assert-That 'WSL: the parameter needs no question' ((Get-Choice -Wanted 'Debian'
 Assert-That 'WSL: an installed one needs no question' ((Get-Choice -Installed 'docker-desktop', 'archlinux') -eq 'archlinux')
 Assert-That 'WSL: with both, the default stays' ((Get-Choice -Installed 'archlinux', 'Ubuntu-26.04') -eq '')
 Assert-That 'WSL: Ubuntu goes on with its setup' ((Get-WslNextStep 'Ubuntu-26.04')[-1] -like '*/ubuntu.sh')
-Assert-That 'WSL: Arch Linux goes on with install.sh' (-not ((Get-WslNextStep 'archlinux') -match 'ubuntu') -and (Get-WslNextStep 'archlinux')[-1] -like '*/install.sh --release')
+Assert-That 'WSL: Arch Linux goes on with its setup' (-not ((Get-WslNextStep 'archlinux') -match 'ubuntu') -and (Get-WslNextStep 'archlinux')[-1] -like '*/arch.sh')
+Assert-That 'WSL: another one goes on with install.sh' ((Get-WslNextStep 'Debian')[-1] -like '*/install.sh --release')
 Remove-Item Function:\Read-Host
 
 if ($Install) {

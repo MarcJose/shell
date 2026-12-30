@@ -6,7 +6,7 @@ if [[ "${IS_WSL}" != true ]]; then
     return 0
 fi
 
-# Set single keys only: the Ubuntu image brings a wsl.conf, and its other entries stay.
+# Set single keys only: the images bring a wsl.conf, and its other entries stay.
 ini_set /etc/wsl.conf boot systemd true
 ini_set /etc/wsl.conf automount enabled true
 ini_set /etc/wsl.conf automount options '"metadata,umask=22,fmask=11"'

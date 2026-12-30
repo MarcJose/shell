@@ -37,5 +37,5 @@ only what the documents do not say, or what is easy to miss.
 - PowerShell files have ASCII characters only and have to work in 5.1.
 - Every change to `main` reaches the old installations through `linux/migrate.zsh` and
   `windows/Microsoft.PowerShell_profile.ps1`, without a signature. Change those two with care.
-- The header comments of `install.sh`, `update.sh` and `ubuntu.sh` are their help text, printed by line
+- The header comments of `install.sh`, `update.sh`, `ubuntu.sh` and `arch.sh` are their help text, printed by line
   number. The second line of a module is its description in `--list`.

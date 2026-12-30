@@ -1,0 +1,2 @@
+# Packages from the AUR for Arch Linux (module aur). The module ibm-odbc installs ibm-iaccess.
+smem rmlint aws-session-manager-plugin

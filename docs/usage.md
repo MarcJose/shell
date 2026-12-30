@@ -2,6 +2,7 @@
 
 - [Linux and WSL](#linux-and-wsl)
 - [Arch Linux in WSL](#arch-linux-in-wsl)
+- [A whole Arch machine](#a-whole-arch-machine)
 - [A whole Ubuntu machine](#a-whole-ubuntu-machine)
 - [Windows 11](#windows-11)
 - [Local settings](#local-settings)
@@ -44,7 +45,7 @@ aliases for the programs of Windows. Those of Linux read `~/.ssh/config` of WSL.
 Windows as well, put `Include /mnt/c/Users/<name>/.ssh/config` in its first line. Git always uses
 `ssh.exe`.
 
-The `~/.ssh/config` from the setup of Ubuntu has `IdentitiesOnly yes`, so `ssh` offers only the keys
+The `~/.ssh/config` from the setup of Ubuntu or Arch has `IdentitiesOnly yes`, so `ssh` offers only the keys
 whose file it finds in WSL. For a key in the agent of Windows, copy the public key (`.pub`) to
 `~/.ssh` of WSL and name it in an `IdentityFile`; the private key stays in Windows.
 
@@ -80,8 +81,31 @@ wsl --terminate archlinux
 wsl -d archlinux
 ```
 
-zsh offers to create a configuration on the first start: answer with `q`. Then clone the repository and
-run `install.sh`, as in [Linux and WSL](#linux-and-wsl). There is no setup of a whole machine for Arch.
+zsh offers to create a configuration on the first start: answer with `q`. Then go on with
+[A whole Arch machine](#a-whole-arch-machine), or for the shell files only, with
+[Linux and WSL](#linux-and-wsl).
+
+## A whole Arch machine
+
+`linux/setup/arch.sh` is the counterpart of the [setup of Ubuntu](#a-whole-ubuntu-machine), with the same
+options. Run it as your normal user:
+
+```sh
+git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
+~/.local/share/dotfiles/linux/setup/arch.sh
+```
+
+It installs the same as on Ubuntu, with these differences:
+
+- The packages come from Arch, under their names there. The JDK is the newest one, not the one with
+  long-term support.
+- `yay` installs `smem`, `rmlint`, the Session Manager plugin of AWS and the IBM driver from the AUR.
+  Anybody can upload there, and nobody checks it. To leave it out, use `--skip aur,ibm-odbc`.
+- The SSH server is hardened, but stays off. Turn it on with `sudo systemctl enable --now sshd`.
+- `libpam-tmpdir` is missing.
+
+All distributions in WSL share one network. If Ubuntu and Arch run at the same time, only one of
+them gets the ports of nginx and MariaDB, and two Docker services can get in each other's way.
 
 ## A whole Ubuntu machine
 
@@ -99,6 +123,7 @@ git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
 |---|---|
 | `--list` | shows the modules |
 | `--only web,user` | runs only these modules |
+| `--skip web,docker` | leaves out these modules |
 | `--yes` | takes the defaults instead of asking |
 
 The modules set up:
@@ -111,10 +136,14 @@ The modules set up:
 - the IBM i Access ODBC driver
 - the user environment: SSH, Git, GnuPG and editors
 - Rust, and Node.js through nvm
+- Gitleaks, TruffleHog and Semgrep, which find secrets and weak spots in code, and Safe Chain, which keeps
+  malicious npm and pip packages away
+- Claude Code and the GitHub Copilot CLI
 
 Every module can run again without changing anything. Packages that the release does not have are
-reported and skipped. Downloads outside of apt are checked: the AWS CLI by its signature, TFLint
-by the checksum of its release, and the unsigned IBM package by the checksum in its index. The
+reported and skipped, and so is what a vendor does not deliver; run the setup again later for these. Downloads outside of apt are checked: the AWS CLI by its signature, TFLint
+by the checksum of its release, Gitleaks, TruffleHog, Safe Chain and the Copilot CLI by the one that
+GitHub names, and the unsigned IBM package by the checksum in its index. The
 Session Manager plugin of AWS has none of these, and is only downloaded over HTTPS.
 
 At the end, a fresh clone switches to the newest signed release, so that it updates itself. The setup asks

@@ -119,17 +119,22 @@ ini_set() {
 # Package sources and packages -------------------------------------------------
 apt_get() {
     sudo DEBIAN_FRONTEND="${DEBIAN_FRONTEND:-noninteractive}" apt-get -y -q \
-        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
+        -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
 }
 
 # Add a package source in the deb822 format with a key of its own.
 #   apt_repo <name> <key-url> <uris> <suites> [components] [architectures]
-# The key goes to /etc/apt/keyrings/<name>.asc (ASCII or binary, apt reads both).
+# The key goes to /etc/apt/keyrings/<name>.asc (ASCII or binary, apt reads both). If it cannot be
+# downloaded, a source that is already there stays, and a new one is left out.
 apt_repo() {
     local name="$1" key_url="$2" uris="$3" suites="$4" components="${5-main}" arch="${6:-$(dpkg --print-architecture)}"
     local keyring="/etc/apt/keyrings/${name}.asc" tmp
     tmp="$(mktemp)"
-    curl -fsSL --retry 3 "${key_url}" -o "${tmp}" || { rm -f "${tmp}"; die "Cannot download the key of ${name}: ${key_url}"; }
+    curl -fsSL --retry 3 "${key_url}" -o "${tmp}" || {
+        rm -f "${tmp}"
+        warn "Cannot download the key of ${name}, source not updated: ${key_url}"
+        return 0
+    }
     if ! cmp -s "${tmp}" "${keyring}" 2>/dev/null; then
         sudo install -D -m 0644 "${tmp}" "${keyring}"
         info "key: ${keyring}"
@@ -169,6 +174,56 @@ apt_install_available() {
     (( ${#wanted[@]} == 0 )) || apt_get install "${wanted[@]}"
 }
 
+# The same for packages of vendors: one that cannot be downloaded is reported and does not stop
+# the run, nor the other packages.
+apt_install_vendor() {
+    local pkg
+    for pkg in "$@"; do
+        apt_install_available "${pkg}" || warn "Not installed: ${pkg}. Run the setup again later."
+    done
+}
+
+# Like apt_install_available, for Arch.
+pacman_install_available() {
+    local available missing=() wanted=() pkg
+    available="$(pacman -Slq)"
+    for pkg in "$@"; do
+        if grep -qxF -- "${pkg}" <<< "${available}"; then
+            wanted+=("${pkg}")
+        else
+            missing+=("${pkg}")
+        fi
+    done
+    (( ${#missing[@]} == 0 )) || warn "Not in the package sources, skipped: ${missing[*]}"
+    (( ${#wanted[@]} == 0 )) || sudo pacman -S --needed --noconfirm "${wanted[@]}"
+}
+
+# Install packages from the AUR with yay, one by one; one that fails is reported.
+aur_install() {
+    local pkg
+    if ! have yay; then
+        warn "Not installed, as yay is missing: $*"
+        return 0
+    fi
+    for pkg in "$@"; do
+        pacman -Q "${pkg}" >/dev/null 2>&1 && continue
+        yay -S --needed --noconfirm --removemake --mflags --nocheck "${pkg}" \
+            || warn "Not installed: ${pkg} (AUR). Run the setup again later."
+    done
+}
+
+# Keep updatedb of plocate away from the drives of Windows, which WSL mounts as 9p: it would read
+# all of C: for many minutes. The Ubuntu package runs updatedb while it is installed, so this has
+# to happen before; the template is its own file with 9p.
+exclude_windows_drives() {
+    local conf="${1:-/etc/updatedb.conf}"
+    if [[ ! -e "${conf}" ]]; then
+        install_file system/updatedb.conf "${conf}"
+    elif ! grep -qE '^PRUNEFS.*[" ]9p[" ]' "${conf}"; then
+        sed -E 's/^(PRUNEFS *= *")/\19p /' "${conf}" | write_file "${conf}"
+    fi
+}
+
 # Read a package list from linux/setup/packages/<file> (comments with #).
 read_package_list() {
     sed -e 's/#.*//' -e 's/[[:space:]]\+/\n/g' "${SETUP_DIR}/packages/$1" | sed '/^$/d'
@@ -176,10 +231,11 @@ read_package_list() {
 
 # Downloads --------------------------------------------------------------------
 # Download a file and check it against a SHA256 checksum.
+# Fails if the download does; a wrong checksum stops the setup.
 #   download_verified <url> <target> <sha256>
 download_verified() {
     local url="$1" target="$2" sha="$3"
-    curl -fsSL --retry 3 "${url}" -o "${target}"
+    curl -fsSL --retry 3 "${url}" -o "${target}" || return 1
     printf '%s  %s\n' "${sha}" "${target}" | sha256sum -c --quiet - \
         || die "Wrong checksum: ${url}"
 }
@@ -188,4 +244,41 @@ download_verified() {
 github_latest_tag() {
     curl -fsSL --retry 3 "https://api.github.com/repos/$1/releases/latest" \
         | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1
+}
+
+# Install a program from the newest release on GitHub, unless it is there in this version.
+#   release_binary <owner/name> <program> <file> [folder]
+# <file> is a .tar.gz with the program in it; @V@ stands for the version.
+release_binary() {
+    local repo="$1" program="$2" folder="${4:-/usr/local/bin}" file tag tmp
+    local -a cmd=(install -D -m 0755)
+    [[ "${folder}" == "${HOME}"/* ]] || cmd=(sudo "${cmd[@]}")
+    tag="$(github_latest_tag "${repo}" || true)"
+    if [[ -z "${tag}" ]]; then
+        warn "${program}: cannot find out the newest version, skipped."
+        return 0
+    fi
+    if have "${program}" && [[ "$("${program}" --version 2>&1 </dev/null)" == *"${tag#v}"* ]]; then
+        info "${program} ${tag#v} is up to date."
+        return 0
+    fi
+    file="${3//@V@/${tag#v}}"
+    tmp="$(mktemp -d)"
+    if github_download "${repo}" "${tag}" "${file}" "${tmp}/archive" && tar -xzf "${tmp}/archive" -C "${tmp}" "${program}"; then
+        "${cmd[@]}" "${tmp}/${program}" "${folder}/${program}"
+        info "${program} ${tag#v} installed."
+    else
+        warn "${program}: cannot download it, skipped."
+    fi
+    rm -rf -- "${tmp}"
+}
+
+# Download a file of a GitHub release and check it against the SHA256 that GitHub names.
+#   github_download <owner/name> <tag> <file> <target>
+github_download() {
+    local sha
+    sha="$(curl -fsSL --retry 3 "https://api.github.com/repos/$1/releases/tags/$2" \
+        | jq -r --arg file "$3" '.assets[] | select(.name == $file) | .digest // "" | ltrimstr("sha256:")')" || return 1
+    [[ -n "${sha}" ]] || return 1
+    download_verified "https://github.com/$1/releases/download/$2/$3" "$4" "${sha}"
 }

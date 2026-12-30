@@ -4,11 +4,11 @@
 $WslUbuntu = 'Ubuntu-26.04'
 $WslArch = 'archlinux'
 
-# Asks which distribution to install. Return alone takes Ubuntu, which has a setup of its own.
+# Asks which distribution to install. Return alone takes Ubuntu.
 function Read-WslDistribution {
     Write-Host '  Which Linux do you want in WSL?'
     Write-Host '    1) Ubuntu 26.04, with the setup of a whole development machine (default)'
-    Write-Host '    2) Arch Linux, with the shell files only'
+    Write-Host '    2) Arch Linux, with the same setup'
     while ($true) {
         $answer = "$(Read-Host '  1 or 2')".Trim()
         switch -Regex ($answer) {
@@ -40,5 +40,6 @@ function Get-WslNextStep([string]$Distribution) {
         $steps += '# As root, create your user first:'
         $steps += '# https://github.com/MarcJose/shell/blob/main/docs/usage.md#arch-linux-in-wsl'
     }
+    if ($Distribution -eq $WslArch) { return $steps + @($clone, '~/.local/share/dotfiles/linux/setup/arch.sh') }
     return $steps + @($clone, '~/.local/share/dotfiles/linux/install.sh --release')
 }

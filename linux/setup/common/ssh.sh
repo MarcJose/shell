@@ -2,7 +2,7 @@
 # Harden the SSH server (configuration, host keys, moduli)
 #------------------------------------------------------------------------------
 if [[ ! -x /usr/sbin/sshd ]]; then
-    warn 'openssh-server is not installed, SSH hardening skipped.'
+    warn 'The SSH server is not installed, SSH hardening skipped.'
     return 0
 fi
 
@@ -28,6 +28,8 @@ unset rsa_bits
 sshd_candidate="$(mktemp)"
 sed -e "s/@USER@/${SETUP_USER}/" -e "s/@SSH_PORT@/${SSH_PORT}/" \
     "${SETUP_FILES}/ssh/sshd_hardening.conf" > "${sshd_candidate}"
+# Only sshd of Debian and Ubuntu knows this option.
+[[ "${SETUP_DISTRO}" == ubuntu ]] || sed -i '/^DebianBanner /d' "${sshd_candidate}"
 # sshd -t needs the directory; systemd creates it only with ssh.service.
 sudo install -d -m 0755 /run/sshd
 if ! sudo /usr/sbin/sshd -t -f "${sshd_candidate}"; then
@@ -46,5 +48,6 @@ if awk '$5 < 3071 && $1 !~ /^#/ { found = 1 } END { exit !found }' /etc/ssh/modu
 fi
 
 sudo sshd -t || die 'Invalid sshd configuration (see above).'
-# Ubuntu starts sshd through ssh.socket; reload it if it is running.
-sudo systemctl try-reload-or-restart ssh.service 2>/dev/null || true
+# Ubuntu starts sshd through ssh.socket; reload it if it is running. On Arch, sshd stays off
+# until somebody turns it on: systemctl enable --now sshd
+sudo systemctl try-reload-or-restart "$([[ "${SETUP_DISTRO}" == arch ]] && echo sshd || echo ssh).service" 2>/dev/null || true
