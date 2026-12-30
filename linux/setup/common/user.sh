@@ -26,11 +26,22 @@ fi
 #--- SSH -------------------------------------------------------------------------
 # cm: sockets of ControlMaster; ssh fails without the directory.
 install -d -m 0700 "${HOME}/.ssh" "${HOME}/.ssh/cm"
-install_file_once ssh/config "${HOME}/.ssh/config" 0600
+# The path of the agent is fixed here: with a variable in it, ssh fails where the variable is
+# missing, such as in cron.
+# On WSL, it is the agent of Windows, which refuses keys with a time limit.
+add_keys=8h
+[[ "${IS_WSL}" != true ]] || add_keys=yes
+sed -e "s#@RUNTIME_DIR@#/run/user/$(id -u)#" -e "s/^\(  AddKeysToAgent  *\).*/\1${add_keys}/" \
+    "${SETUP_FILES}/ssh/config" | ssh_known_algorithms \
+    | write_file_once "${HOME}/.ssh/config" 0600
 # The names have to match IdentityFile in files/ssh/config: because of
 # IdentitiesOnly, ssh offers no other keys.
 # Azure DevOps takes RSA keys.
-for key in 'id_ed25519:ed25519:default use' 'id_ecdsa_521:ecdsa:GitHub and GitLab' \
+ssh_keys=()
+if ssh -Q key | grep -xF ssh-mldsa44-ed25519 >/dev/null; then
+    ssh_keys+=('id_mldsa44_ed25519:mldsa44-ed25519:servers with post-quantum keys')
+fi
+for key in "${ssh_keys[@]}" 'id_ed25519:ed25519:default use' 'id_ecdsa_521:ecdsa:GitHub and GitLab' \
            'id_bitbucket:ed25519:Bitbucket' 'id_azure:rsa:Azure DevOps'; do
     IFS=: read -r key_file key_type key_label <<< "${key}"
     [[ -e "${HOME}/.ssh/${key_file}" ]] && continue
@@ -38,10 +49,10 @@ for key in 'id_ed25519:ed25519:default use' 'id_ecdsa_521:ecdsa:GitHub and GitLa
     case "${key_type}" in
         rsa)   ssh-keygen -t rsa -b 4096 -a 100 -f "${HOME}/.ssh/${key_file}" -C '' ;;
         ecdsa) ssh-keygen -t ecdsa -b 521 -a 100 -f "${HOME}/.ssh/${key_file}" -C '' ;;
-        *)     ssh-keygen -t ed25519 -a 100 -f "${HOME}/.ssh/${key_file}" -C '' ;;
+        *)     ssh-keygen -t "${key_type}" -a 100 -f "${HOME}/.ssh/${key_file}" -C '' ;;
     esac
 done
-unset key key_file key_type key_label
+unset add_keys ssh_keys key key_file key_type key_label
 
 # Only add host keys of the Git hosts, never rewrite them. ssh-keyscan trusts on first
 # use; the fingerprints are printed to compare them with the documentation of the

@@ -149,6 +149,18 @@ Session Manager plugin of AWS has none of these, and is only downloaded over HTT
 At the end, a fresh clone switches to the newest signed release, so that it updates itself. The setup asks
 first. A clone on another branch, with changes or with commits of its own stays as it is.
 
+A new `~/.ssh/config` allows only post-quantum key exchange, with exceptions for Azure DevOps and AWS. Put
+hosts of your own into `~/.ssh/config.local`. A server that is too old for it, with the message
+`no matching key exchange method found`, needs its own `KexAlgorithms` there.
+
+`ssh` adds a key to the agent when it is first used, on Linux for 8 hours. The agent of Windows, which WSL
+uses as well, knows no time limit and keeps keys even after a restart. Remove them with `ssh-add -D`.
+
+Only the user who runs the setup may log in to the SSH server, with a key and then the password. To limit
+the networks as well, set `SSH_ALLOW_FROM`, for example
+`SSH_ALLOW_FROM=192.168.0.0/16,127.0.0.1 linux/setup/ubuntu.sh --only ssh`. Without it, a later run removes
+the limit. `SSH_PORT` changes the port in the same way.
+
 The setup leaves existing personal files alone, such as `~/.ssh/config` and those of Git, GnuPG, vim,
 AWS and npm. On machines from the old `wsl-ubuntu/setup.sh`, it unlocks `/etc/resolv.conf`, and
 replaces the old package sources, their keys, the link of the Docker socket and the sudoers file
@@ -230,7 +242,7 @@ The steps of `user.ps1`, for your user:
 | `packages` | installs PowerShell 7, `fd`, `delta`, `zoxide`, `ripgrep`, `bat`, `git-crypt` and `npiperelay` |
 | `modules` | installs `PSWindowsUpdate` and `PSFzf` for both versions of PowerShell |
 | `vscode` | installs extensions of VS Code |
-| `sshconfig` | adds post-quantum `KexAlgorithms` to `~/.ssh/config` |
+| `sshconfig` | creates `~/.ssh/config` with post-quantum key exchange, or adds only `KexAlgorithms` to an existing one; your own hosts go into `~/.ssh/config.local` |
 | `preferences` | changes the settings below and restarts Explorer |
 | `profile` | runs `windows\install.ps1 -Release` |
 | `wsl` | writes `.wslconfig`, asks whether you want Ubuntu 26.04 or Arch Linux, and installs it as the default distribution |

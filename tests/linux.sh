@@ -274,6 +274,15 @@ sha256sum "${work}/release/tool_1.2.3.tar.gz" | cut -d' ' -f1 > "${work}/release
 check 'with the right one, it is installed' install_tool
 check 'and works' test "$("${work}/tools/tool")" = 'tool 1.2.3'
 
+# ssh here knows only some of the algorithms.
+printf '#!/bin/sh\ncase "$2" in kex) echo new-kex ;; key) echo ssh-ed25519 ;; cipher) echo aes ;; esac\n' > "${work}/setup-bin/ssh"
+chmod +x "${work}/setup-bin/ssh"
+check 'algorithms that ssh does not know are left out' setup_lib 'printf "Port 22\n  KexAlgorithms   newer,new-kex\nHostKeyAlgorithms ssh-new,ssh-ed25519,rsa\n" | ssh_known_algorithms > "$HOME/ssh.out"'
+check 'and the rest stays' test "$(cat "${work}/ssh.out")" = "$(printf 'Port 22\n  KexAlgorithms   new-kex\nHostKeyAlgorithms ssh-ed25519')"
+rm "${work}/setup-bin/ssh"
+check 'ssh accepts its configuration' setup_lib 'ssh_known_algorithms < "${SETUP_FILES}/ssh/config" > "$HOME/ssh.conf"; ssh -F "$HOME/ssh.conf" -G github.com'
+check 'with the key for GitHub' grep -q '^identityfile ~/.ssh/id_ecdsa_521$' "${work}/setup.out"
+
 conf="${work}/updatedb.conf"
 check 'plocate gets a configuration before it is installed' setup_lib 'exclude_windows_drives "$HOME/updatedb.conf"'
 check 'that leaves out the drives of Windows' grep -q '^PRUNEFS="9p ' "${conf}"

@@ -20,6 +20,10 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
   Windows. They read `~/.ssh/config` and `known_hosts` of WSL, no longer those of Windows. Git still
   uses `ssh.exe`. With `IdentitiesOnly yes`, as after the setup of Ubuntu, they need the public key
   in WSL.
+- A new `~/.ssh/config` allows only post-quantum key exchange, on Linux and Windows, and reads your own
+  hosts from `~/.ssh/config.local`. An existing one stays as it is.
+- The SSH server allows only post-quantum key exchange as well. Clients older than OpenSSH 8.5 cannot
+  log in any more. On Arch it also has an ML-DSA host key.
 
 ### Removed
 

@@ -116,6 +116,20 @@ ini_set() {
         }' | sed '/./,$!d' | write_file "${file}" 0644
 }
 
+# SSH --------------------------------------------------------------------------
+# Leave out the algorithms that ssh of this system does not know; with one of them, neither ssh nor
+# sshd would start. Reads a configuration from stdin.
+ssh_known_algorithms() {
+    { for kind in cipher mac kex key key-sig; do ssh -Q "${kind}"; done; echo; cat; } | awk '
+        !config { if ($0 == "") config = 1; else known[$0] = 1; next }
+        $1 ~ /^(Ciphers|MACs|[A-Za-z]+Algorithms)$/ {
+            n = split($2, names, ","); list = ""
+            for (i = 1; i <= n; i++) if (names[i] in known) list = list (list == "" ? "" : ",") names[i]
+            sub(/[^[:space:]]+[[:space:]]*$/, list)
+        }
+        { print }'
+}
+
 # Package sources and packages -------------------------------------------------
 apt_get() {
     sudo DEBIAN_FRONTEND="${DEBIAN_FRONTEND:-noninteractive}" apt-get -y -q \

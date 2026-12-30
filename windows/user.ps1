@@ -11,7 +11,7 @@
       packages     PowerShell 7 and command line tools, such as fd and zoxide (winget, for this user)
       modules      PowerShell modules: PSWindowsUpdate, PSFzf
       vscode       VS Code extensions
-      sshconfig    post-quantum KexAlgorithms in ~/.ssh/config
+      sshconfig    ~/.ssh/config, or only post-quantum KexAlgorithms if it is there already
       preferences  Windows settings: dark mode, taskbar, Start, Explorer, ...
       profile      windows\install.ps1 -Release (profile loader, Git include)
       wsl          %UserProfile%\.wslconfig, and Ubuntu 26.04 or Arch Linux as default
@@ -148,12 +148,17 @@ Invoke-Step sshconfig {
     $sshDir = Join-Path $env:USERPROFILE '.ssh'
     $sshConfig = Join-Path $sshDir 'config'
     New-Item -ItemType Directory -Force $sshDir | Out-Null
-    if ((Test-Path $sshConfig) -and (Select-String -Path $sshConfig -Pattern '^\s*KexAlgorithms\s' -Quiet)) {
+    # Both need OpenSSH 9.9+ (Microsoft.OpenSSH.Preview or Git's ssh). The 9.5 client shipped with
+    # Windows rejects the algorithms; setup.ps1 removes it.
+    if (-not (Test-Path $sshConfig)) {
+        Copy-Item (Join-Path $PSScriptRoot 'ssh_config') $sshConfig
+        Write-Host "  $sshConfig created"
+        return
+    }
+    if (Select-String -Path $sshConfig -Pattern '^\s*KexAlgorithms\s' -Quiet) {
         Write-Host "  $sshConfig already sets KexAlgorithms"
         return
     }
-    # Needs OpenSSH 9.9+ (Microsoft.OpenSSH.Preview or Git's ssh). The 9.5 client
-    # shipped with Windows rejects this line; setup.ps1 removes it.
     # Leading empty line: an existing file may not end with a newline.
     Add-Content -Path $sshConfig -Value @(
         ''
