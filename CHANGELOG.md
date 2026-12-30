@@ -9,6 +9,11 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - On Linux, open terminals say at the next prompt that an update was installed, and that `exec zsh`
   loads it. Before, only the next terminal showed the update.
 
+### Removed
+
+- The setup of Ubuntu no longer installs TeX Live, OpenTofu, Deno, Bun, `debsecan`, `debsums`,
+  `logwatch` and `unattended-upgrades`. What is already installed stays.
+
 ### Fixed
 
 - On Windows, the setup installs `zoxide`, `ripgrep`, `bat`, `git-crypt` and `npiperelay`. Before,

@@ -12,7 +12,6 @@
 #   ubuntu.sh                  all modules
 #   ubuntu.sh --list           show the modules
 #   ubuntu.sh --only web,user  only these modules
-#   ubuntu.sh --skip texlive   all but these
 #   ubuntu.sh --yes            ask nothing, take the defaults
 #------------------------------------------------------------------------------
 set -Eeuo pipefail
@@ -43,7 +42,7 @@ WARNINGS=()
 # Modules
 #------------------------------------------------------------------------------
 # The order is the dependency: sources before packages, packages before services.
-MODULES=(base repos packages texlive tools system ssh wsl docker web ibm-odbc user toolchains)
+MODULES=(base repos packages tools system ssh wsl docker web ibm-odbc user toolchains)
 
 usage() { sed -n '3,17{/^#===/d;s/^# \{0,1\}//p}' "${BASH_SOURCE[0]}"; }
 

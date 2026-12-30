@@ -12,9 +12,6 @@ apt_repo docker \
 apt_repo hashicorp \
     https://apt.releases.hashicorp.com/gpg \
     https://apt.releases.hashicorp.com "${UBUNTU_CODENAME}" main
-apt_repo opentofu \
-    https://packages.opentofu.org/opentofu/tofu/gpgkey \
-    https://packages.opentofu.org/opentofu/tofu/any/ any main
 apt_repo trivy \
     https://aquasecurity.github.io/trivy-repo/deb/public.key \
     https://aquasecurity.github.io/trivy-repo/deb generic main

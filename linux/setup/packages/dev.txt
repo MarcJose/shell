@@ -1,5 +1,5 @@
 # Packages for Ubuntu 26.04. Missing names are reported and skipped.
-# Modules of their own install the web stack, Docker and TeX Live.
+# Modules of their own install the web stack and Docker.
 
 # Shell and convenience
 zsh zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search
@@ -16,7 +16,7 @@ libassuan-dev libgcrypt20-dev libgpg-error-dev libksba-dev libldap-dev libnpth0-
 unixodbc unixodbc-dev odbcinst sqlite3
 
 # Infrastructure (from the vendor sources)
-terraform tofu trivy kubectl kubeadm kubectx
+terraform trivy kubectl kubeadm kubectx
 
 # Network and analysis
 bind9-dnsutils inetutils-telnet ldap-utils nmap whois socat iftop iotop htop sysstat smem pciutils
@@ -26,7 +26,7 @@ openssh-server
 ffmpeg imagemagick graphviz
 
 # System and security
-cron debsecan debsums logwatch needrestart unattended-upgrades libpam-tmpdir rmlint rsync
+cron needrestart libpam-tmpdir rmlint rsync
 
 # Editors
 nano vim vim-syntastic

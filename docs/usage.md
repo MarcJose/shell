@@ -89,25 +89,23 @@ git clone https://github.com/MarcJose/shell.git ~/.local/share/dotfiles
 |---|---|
 | `--list` | shows the modules |
 | `--only web,user` | runs only these modules |
-| `--skip texlive` | runs all but these |
 | `--yes` | takes the defaults instead of asking |
 
 The modules set up:
 
-- packages, and the package sources of Docker, HashiCorp, OpenTofu, Trivy and Kubernetes
+- packages, and the package sources of Docker, HashiCorp, Trivy and Kubernetes
 - hardening of the system and of the SSH server
 - the settings of WSL
 - Docker
 - a web stack of nginx, PHP-FPM, MariaDB and phpMyAdmin, for localhost only
-- TeX Live, which takes several GB
 - the IBM i Access ODBC driver
 - the user environment: SSH, Git, GnuPG and editors
-- Rust, Node.js through nvm, Deno and Bun
+- Rust, and Node.js through nvm
 
 Every module can run again without changing anything. Packages that the release does not have are
-reported and skipped. Downloads outside of apt are checked: the AWS CLI by its signature, TFLint,
-Deno and Bun by the checksums of their releases, and the unsigned IBM package by the checksum in its
-index. The Session Manager plugin of AWS has none of these, and is only downloaded over HTTPS.
+reported and skipped. Downloads outside of apt are checked: the AWS CLI by its signature, TFLint
+by the checksum of its release, and the unsigned IBM package by the checksum in its index. The
+Session Manager plugin of AWS has none of these, and is only downloaded over HTTPS.
 
 At the end, a fresh clone switches to the newest signed release, so that it updates itself. The setup asks
 first. A clone on another branch, with changes or with commits of its own stays as it is.
