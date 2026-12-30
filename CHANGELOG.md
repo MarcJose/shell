@@ -8,6 +8,8 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 
 - `Update-AllSoftware` keeps the window with admin rights open until you close it. Before, it closed at the
   end, so nobody saw the result or an error. It also works if `sudo` of Windows is turned off.
+- On Linux, new terminals no longer start in a folder that a script only used internally, such as
+  `startup-scripts` of Safe Chain.
 
 ## [1.2.0] - 2026-12-30
 

@@ -259,6 +259,8 @@ if [[ -f "${DIRSTACKFILE}" ]] && (( ${#dirstack} == 0 )); then
     [[ -d "${dirstack[1]}" ]] && builtin cd -q -- "${dirstack[1]}"
 fi
 __chpwd_dirstack() {
+    # Not for a cd in a subshell, as in the script of Safe Chain: the shell itself stays where it is.
+    (( ZSH_SUBSHELL == 0 )) || return 0
     print -l -- "${PWD}" "${(u)dirstack[@]}" >| "${DIRSTACKFILE}"
 }
 add-zsh-hook -Uz chpwd __chpwd_dirstack
