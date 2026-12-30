@@ -155,4 +155,5 @@ previous="${current_tag:-$(git rev-parse --short HEAD)}"
 git -c advice.detachedHead=false checkout --quiet "${latest_tag}"
 # From here on the new, verified release is active and may create new links.
 "${DOTFILES_DIR}/linux/install.sh" --quiet
-notice "Updated: ${previous} -> ${latest_tag} (signed by ${signer}). Open a new shell."
+# Open shells notice the update themselves (linux/zshrc), and the shell that shows this is new.
+notice "Updated: ${previous} -> ${latest_tag} (signed by ${signer})."

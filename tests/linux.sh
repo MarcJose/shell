@@ -146,6 +146,18 @@ publish
 update
 check 'a new signed release is installed' at_release v0.2.0
 
+# An open terminal while the version changes, with three prompts after the change.
+open_terminal() {
+    printf '%s\n' true "git -C '${data}' checkout -q $1" true true true exit | zsh -i > "${work}/terminal.out" 2>&1 || true
+    git -C "${data}" checkout -q v0.2.0
+}
+hints() { test "$(grep -c 'is installed. Run "exec zsh"' "${work}/terminal.out")" = "$1"; }
+open_terminal v0.1.0
+check 'an open terminal says once that another version is installed' hints 1
+check 'and which one' grep -qF '[dotfiles] v0.1.0 is installed' "${work}/terminal.out"
+open_terminal v0.2.0
+check 'and nothing without a change' hints 0
+
 next_commit third
 git -C "${source}" tag -a -m v0.3.0 v0.3.0
 publish
