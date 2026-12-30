@@ -400,6 +400,7 @@ upgrade() {
     for program in pacman curl nproc "$@"; do
         printf '#!/bin/sh\necho "%s $1" >> "%s"\n' "${program}" "${work}/calls" > "${tools}/${program}"
     done
+    [[ ! -e "${tools}/yay" ]] || printf '#!/bin/sh\necho "yay $*" >> "%s"\n' "${work}/calls" > "${tools}/yay"
     printf '#!/bin/sh\nexec "$@"\n' > "${tools}/sudo"
     chmod +x "${tools}"/*
     # shellcheck disable=SC2016
@@ -409,7 +410,7 @@ called() { [[ "$(grep -vE '^(curl|nproc) |-Qdtq' "${work}/calls" | paste -sd ' '
 check 'upgrade works without the optional programs' upgrade
 check 'and updates the packages' called 'pacman -Syu pacman -Rns'
 check 'upgrade works with all of them' upgrade yay updatedb pkgfile reflector paccache
-check 'and calls each one' called 'reflector --latest pacman -Syu yay -Sua updatedb  pkgfile --update paccache -rk pacman -Rns'
+check 'and calls each one' called 'reflector --latest pacman -Syu yay -Sua --devel updatedb  pkgfile --update paccache -rk pacman -Rns'
 
 #------------------------------------------------------------------------------
 echo '== migrate.zsh'

@@ -30,6 +30,7 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - On Arch, PHP no longer warns about modules that are already loaded if `php.ini` turns them on itself.
 - `Update-AllSoftware` starts in a normal window and asks for admin rights only for Windows and the packages of
   the machine. Before, it ran as administrator, where winget cannot update some packages of the user.
+- On Arch, `update` also updates packages from the AUR that end in `-git`.
 
 ### Removed
 
