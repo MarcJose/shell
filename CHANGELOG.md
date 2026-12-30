@@ -14,6 +14,7 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - In WSL, `ssh`, `scp` and `sftp` are the programs of Linux if a socket leads to the SSH agent of
   Windows. They read `~/.ssh/config` and `known_hosts` of WSL, no longer those of Windows. Git still
   uses `ssh.exe`.
+  With `IdentitiesOnly yes`, as after the setup of Ubuntu, they need the public key in WSL.
 
 ### Removed
 
@@ -25,6 +26,9 @@ All notable changes to shell. The format follows [Keep a Changelog](https://keep
 - On Windows, the setup installs `zoxide`, `ripgrep`, `bat`, `git-crypt` and `npiperelay`. Before,
   winget refused them in the elevated window of `setup.ps1`; now `user.ps1` installs them.
 - In WSL, programs reach the tunnels of `ssh -L`. Before, they listened on the localhost of Windows.
+- In WSL, the relay to the SSH agent of Windows also starts if the `PATH` of Windows is not in WSL, as
+  after the setup of Ubuntu, and if another distribution has one already. With systemd, it no longer
+  breaks after the start of WSL.
 
 ## [1.1.0] - 2026-12-29
 

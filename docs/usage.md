@@ -44,6 +44,10 @@ aliases for the programs of Windows. Those of Linux read `~/.ssh/config` of WSL.
 Windows as well, put `Include /mnt/c/Users/<name>/.ssh/config` in its first line. Git always uses
 `ssh.exe`.
 
+The `~/.ssh/config` from the setup of Ubuntu has `IdentitiesOnly yes`, so `ssh` offers only the keys
+whose file it finds in WSL. For a key in the agent of Windows, copy the public key (`.pub`) to
+`~/.ssh` of WSL and name it in an `IdentityFile`; the private key stays in Windows.
+
 On Arch, `update` and `upgrade` also use `yay`, `plocate`, `pkgfile`, `reflector` and `pacman-contrib`, and
 skip those that are not installed.
 

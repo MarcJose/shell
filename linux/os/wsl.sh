@@ -36,7 +36,8 @@ __win_userprofile() {
         return 0
     fi
     local profile
-    profile="$(cmd.exe /d /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')"
+    # With its path: linux/setup/ubuntu/wsl.sh keeps the PATH of Windows out.
+    profile="$("${__win_c}/Windows/System32/cmd.exe" /d /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')"
     [ -n "${profile}" ] || return 1
     profile="$(wslpath -u "${profile}" 2>/dev/null)" || return 1
     mkdir -p "$(dirname "${cache}")" && printf '%s\n' "${profile}" > "${cache}"
@@ -67,10 +68,14 @@ __find_npiperelay() {
     return 1
 }
 # Search only if no relay listens on the socket yet (it mostly runs already).
+# ss also lists the sockets of other distributions, as they share the network of WSL; so
+# the socket has to exist here as well.
 __agent_socket=false
-if [ -n "${SSH_AUTH_SOCK:-}" ] && ss -xl 2>/dev/null | grep -qF -- "${SSH_AUTH_SOCK}"; then
+if [ -S "${SSH_AUTH_SOCK:-}" ] && ss -xl 2>/dev/null | grep -qF -- "${SSH_AUTH_SOCK}"; then
     __agent_socket=true
-elif [ -n "${SSH_AUTH_SOCK:-}" ] && command -v socat >/dev/null 2>&1; then
+# With systemd, WSL opens a login shell of its own at the start. It has no WSL_INTEROP, and a
+# relay from there could never start npiperelay.exe, but would keep the socket.
+elif [ -n "${WSL_INTEROP:-}" ] && [ -n "${SSH_AUTH_SOCK:-}" ] && command -v socat >/dev/null 2>&1; then
     __npiperelay="$(__find_npiperelay || true)"
     if [ -n "${__npiperelay}" ]; then
         rm -f -- "${SSH_AUTH_SOCK}"

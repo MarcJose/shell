@@ -271,12 +271,21 @@ mkdir -p "${work}/wsl-bin" "${work}/windows/Program Files/OpenSSH"
 for file in "${work}"/wsl-bin/{ssh,scp,sftp} "${work}/windows/Program Files/OpenSSH"/{ssh,scp,sftp,ssh-add}.exe; do
     printf '#!/bin/sh\n' > "${file}"
 done
-printf '#!/bin/sh\necho "%s"\n' "${work}/windows" > "${work}/wsl-bin/wslpath"
-printf '#!/bin/sh\necho "u_str LISTEN 0 4096 %s 1 * 0"\n' "${work}/listening.sock" > "${work}/wsl-bin/ss"
-# No relay of the machine that runs the tests.
+# wslpath 'C:\' names the drive, and wslpath -u the profile of the user.
+printf '#!/bin/sh\n[ "$1" = -u ] && echo "%s/Users/me" || echo "%s"\n' "${work}/windows" "${work}/windows" > "${work}/wsl-bin/wslpath"
+printf '#!/bin/sh\nprintf "u_str LISTEN 0 4096 %%s 1 * 0\\n" "%s" "%s"\n' "${work}/listening.sock" "${work}/other.sock" > "${work}/wsl-bin/ss"
+printf '#!/bin/sh\n' > "${work}/wsl-bin/socat"
+# As after the setup of Ubuntu, the PATH does not lead to the programs of Windows.
 printf '#!/bin/sh\nexit 1\n' > "${work}/wsl-bin/cmd.exe"
-chmod +x "${work}"/wsl-bin/* "${work}/windows/Program Files/OpenSSH"/*
-# wsl_alias <socket> <program>: whether the program is an alias for the one of Windows.
+relay="${work}/windows/Users/me/AppData/Local/Microsoft/WinGet/Packages/albertony.npiperelay_test"
+mkdir -p "${work}/windows/Windows/System32" "${relay}"
+printf '#!/bin/sh\necho "C:\\\\Users\\\\me"\n' > "${work}/windows/Windows/System32/cmd.exe"
+printf '#!/bin/sh\n' > "${relay}/npiperelay.exe"
+chmod +x "${work}"/wsl-bin/* "${work}/windows/Program Files/OpenSSH"/* "${work}/windows/Windows/System32/cmd.exe" "${relay}/npiperelay.exe"
+# shellcheck disable=SC2016
+zsh -fc 'zmodload zsh/net/socket; zsocket -l "$1"' - "${work}/listening.sock"
+# wsl_alias <socket> <program>: whether the program is an alias for the one of Windows. With
+# WSL_INTEROP, programs of Windows can start.
 wsl_alias() {
     # shellcheck disable=SC2016
     SSH_AUTH_SOCK="${work}/$1" PATH="${work}/wsl-bin:${PATH}" \
@@ -287,6 +296,10 @@ for program in ssh scp sftp; do
     check "and that of Windows without one" wsl_alias missing.sock "${program}"
 done
 check 'ssh-add stays that of Windows' wsl_alias listening.sock ssh-add
+check 'the socket of another distribution does not count' wsl_alias other.sock ssh
+check 'npiperelay of the Windows user is found without the PATH of Windows' not env WSL_INTEROP=/run/WSL/1_interop \
+    bash -c "work='${work}'; $(declare -f wsl_alias); wsl_alias missing.sock ssh"
+check 'no relay starts where programs of Windows cannot' wsl_alias missing.sock ssh
 
 #------------------------------------------------------------------------------
 echo '== Updates on Arch'
